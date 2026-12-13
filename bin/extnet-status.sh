@@ -2,7 +2,11 @@
 R=${EXTNET_ROOT:-}
 S=$R/data/nemesis/epp/settings
 IFD=${EXTNET_IFDIR:-/sys/class/net}
-m=$(sed -n 's/^projection_net=//p' "$S" 2>/dev/null | tail -n 1)
+# the last projection_net= line, read by the shell: the unit's toolbox has no text tools
+m=
+[ -f "$S" ] && while IFS= read -r l || [ -n "$l" ]; do
+    case $l in projection_net=*) m=${l#projection_net=} ;; esac
+done < "$S"
 ext=
 for i in rtwlan0 rtwlan1; do
     [ -d "$IFD/$i" ] && { ext=$i; break; }

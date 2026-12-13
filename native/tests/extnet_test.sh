@@ -131,4 +131,16 @@ EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scr
 check "postun.sh removes the switch and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ]'
 check "postun.sh restores the native credentials" 'grep -q "^native $" "$W/app.log"'
 
+echo 'projection_net=1' > "$SETTINGS"
+echo 'projection_net=2' >> "$SETTINGS"
+rm -rf "$EXTNET_IFDIR"/*
+mkdir -p "$EXTNET_IFDIR/rtwlan1"
+check "status: the last projection_net line wins" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter (rtwlan1)"'
+
+# The unit's toolbox has none of these (NEMESIS .cursor/rules/hu-shell.mdc); bash on a PC does, so the runs above
+# would pass anyway. printf only as putline's fallback, after print.
+bad=$(cd "$ROOT" && grep -nE '(^|[^a-z_-])(sed|awk|head|tail|wc|cut|tr|od|find|xargs|sort|uniq|expr|basename|dirname|busybox|toybox|md5sum)( |$)|<<' \
+    svc/extnet.sh bin/status.sh bin/extnet-status.sh scripts/post.sh scripts/postun.sh | grep -v -e ':[0-9]*: *#' -e 'md5sum "\$1"' || true)
+check "unit scripts call only what the unit has" '[ -z "$bad" ] || { echo "$bad"; false; }'
+
 [ $fail = 0 ] && echo "extnet_test: PASS" || { echo "extnet_test: FAIL"; exit 1; }

@@ -8,15 +8,15 @@ mkdir -p "$D/switches" "$D/state" || exit 1
 if [ -z "$EPP_ROOT" ]; then
     chmod 755 /data/nemesis "$D" "$D/switches" || exit 1
 fi
-cat > "$D/switches/projection_net.new" <<EOF
-name=Projection Network
+# print, as projection.turn-by-turn's post.sh does (printf: bash, in the host test); no heredoc temp file
+t="name=Projection Network
 summary=Which hotspot the car uses for wireless projection.
 default=0
 choices=Auto|Built-in|External adapter
 package=projection.carplay-aa
 applies=restart
-status=$P/bin/extnet-status.sh
-EOF
+status=$P/bin/extnet-status.sh"
+{ print -r -- "$t" 2>/dev/null || printf '%s\n' "$t"; } > "$D/switches/projection_net.new"
 [ -s "$D/switches/projection_net.new" ] || exit 1
 chmod 644 "$D/switches/projection_net.new" || exit 1
 mv "$D/switches/projection_net.new" "$D/switches/projection_net"

@@ -18,22 +18,35 @@ SOFTAP=$R/data/misc/wifi/softap.conf
 CONF1=$R/data/nemesis/apps/usbwifi.hotspot/config/hotspot.conf
 CONF2=$R/data/nemesis/packages/usbwifi.hotspot/config/hotspot.conf
 
+# one line as it is: mksh's echo would turn a backslash in a PSK into an escape (printf: bash, in the host test)
+putline() {
+    print -r -- "$1" 2>/dev/null && return 0
+    printf '%s\n' "$1"
+}
 say() { echo "$(date '+%m-%d %H:%M:%S') $*"; }
+# the same line again (a check every 10 s) is not logged again
+say1() { [ "$*" = "$LAST" ] && return 0; LAST=$*; say "$@"; }
 
-md5() {
-    if command -v md5 >/dev/null 2>&1; then
-        v=$(command md5 "$1" 2>/dev/null) || return 0
-    elif command -v md5sum >/dev/null 2>&1; then
-        v=$(md5sum "$1" 2>/dev/null) || return 0
-    else
-        return 0
-    fi
+# toolbox md5 on the unit; coreutils' in the host test
+sum() {
+    local v
+    v=$(md5 "$1" 2>/dev/null) || v=$(md5sum "$1" 2>/dev/null) || return 0
     echo "${v%% *}"
+}
+
+# the last "key=" line of a file, read by the shell: the unit's toolbox has no text tools
+kv() {
+    local l v=
+    [ -f "$2" ] || return 0
+    while IFS= read -r l || [ -n "$l" ]; do
+        case $l in "$1="*) v=${l#"$1="} ;; esac
+    done < "$2"
+    putline "$v"
 }
 
 mode() {
     local m
-    m=$(sed -n 's/^projection_net=//p' "$S" 2>/dev/null | tail -n 1)
+    m=$(kv projection_net "$S")
     case $m in 1|2) echo "$m" ;; *) echo 0 ;; esac
 }
 
@@ -43,15 +56,13 @@ conf() {
     fi
 }
 
-kv() { sed -n "s/^$1=//p" "$2" 2>/dev/null | tail -n 1; }
-
 unquote() {
     local v=$1
     case $v in
         \"*\") v=${v#\"}; v=${v%\"} ;;
         \'*\') v=${v#\'}; v=${v%\'} ;;
     esac
-    echo "$v"
+    putline "$v"
 }
 
 iface() { # m: print the external interface when the selected mode uses one
@@ -89,37 +100,36 @@ once() {
     m=$(mode)
     i=$(iface "$m") || { leave_external; return 0; }
     f=$(conf)
-    [ -f "$f" ] || { leave_external; say "no external hotspot config"; return 0; }
-    [ -f "$EWF" ] || { leave_external; say "no EWF nemap.jar"; return 0; }
+    [ -f "$f" ] || { leave_external; say1 "no external hotspot config"; return 0; }
+    [ -f "$EWF" ] || { leave_external; say1 "no EWF nemap.jar"; return 0; }
     [ "$(unquote "$(kv WIFI_MODE "$f")")" = ap ] || {
-        leave_external; say "external hotspot is not in AP mode"; return 0; }
+        leave_external; say1 "external hotspot is not in AP mode"; return 0; }
     ssid=$(unquote "$(kv AP_SSID "$f")")
     psk=$(unquote "$(kv AP_PASS "$f")")
-    plen=$(printf '%s' "$psk" | wc -c | tr -d ' ')
-    if [ -z "$ssid" ] || [ "$plen" -lt 8 ]; then
+    if [ -z "$ssid" ] || [ ${#psk} -lt 8 ]; then
         leave_external
-        say "external hotspot is not WPA2: ssid=${ssid:-<empty>}"
+        say1 "external hotspot is not WPA2: ssid=${ssid:-<empty>}"
         return 0
     fi
     new="ssid=$ssid
 psk=$psk"
     cur=$(cat "$ST/ext-ap.conf" 2>/dev/null)
-    hash=$(md5 "$SOFTAP")
+    hash=$(sum "$SOFTAP")
     [ "$cur" = "$new" ] && [ "$(cat "$ST/softap.md5" 2>/dev/null)" = "$hash" ] && return 0
     mkdir -p "$ST" || return 0
     umask 077
-    echo "$new" > "$ST/ext-ap.conf.tmp" || return 0
+    putline "$new" > "$ST/ext-ap.conf.tmp" || return 0
     # Write the marker before EWF's apsync can undo the sync.
-    echo "external $i $ssid" > "$ST/projection_net" || {
+    putline "external $i $ssid" > "$ST/projection_net" || {
         rm -f "$ST/ext-ap.conf.tmp"; return 0; }
     if out=$(CLASSPATH=$EWF "$APP" /system/bin NemAp extsync "$ST/ext-ap.conf.tmp" 2>&1) \
             && mv "$ST/ext-ap.conf.tmp" "$ST/ext-ap.conf"; then
-        md5 "$SOFTAP" > "$ST/softap.md5"
-        [ -n "$out" ] && say "$out"
+        sum "$SOFTAP" > "$ST/softap.md5"
+        [ -n "$out" ] && say1 "$out"
     else
         rm -f "$ST/ext-ap.conf.tmp"
         leave_external
-        say "external sync failed: $out"
+        say1 "external sync failed: $out"
     fi
 }
 
