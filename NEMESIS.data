@@ -3,7 +3,7 @@ version=1.3
 id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 type=application
-package-version=1.0.9
+package-version=1.0.10
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
