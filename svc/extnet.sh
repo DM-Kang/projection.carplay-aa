@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # Keeps the projection credentials equal to the external USB hotspot's when it is the projection AP.
-# Option A: iAP2 keeps reading WifiManager; this only changes ConnectivitySSID/PSK through EWF's NemAp.
+# Option A: iAP2 keeps reading WifiManager; EWF's NemAp changes ConnectivitySSID/PSK and the softap entry.
 # Switch projection_net: 0 Auto (built-in if wlan0 exists, else external), 1 Built-in, 2 External.
 #   extnet.sh        keep (the service)
 #   extnet.sh once   one check, then exit
@@ -14,10 +14,22 @@ EWF=${EXTNET_EWF:-}
     [ -f "$f" ] && { EWF=$f; break; }
 done
 IFD=${EXTNET_IFDIR:-/sys/class/net}
+SOFTAP=$R/data/misc/wifi/softap.conf
 CONF1=$R/data/nemesis/apps/usbwifi.hotspot/config/hotspot.conf
 CONF2=$R/data/nemesis/packages/usbwifi.hotspot/config/hotspot.conf
 
 say() { echo "$(date '+%m-%d %H:%M:%S') $*"; }
+
+md5() {
+    if command -v md5 >/dev/null 2>&1; then
+        v=$(command md5 "$1" 2>/dev/null) || return 0
+    elif command -v md5sum >/dev/null 2>&1; then
+        v=$(md5sum "$1" 2>/dev/null) || return 0
+    else
+        return 0
+    fi
+    echo "${v%% *}"
+}
 
 mode() {
     local m
@@ -62,13 +74,14 @@ iface() { # m: print the external interface when the selected mode uses one
 restore_native() { # put the built-in AP's credentials back after external projection ends
     [ -d "$IFD/wlan0" ] || return 0
     [ -f "$EWF" ] || return 0
-    CLASSPATH=$EWF "$APP" /system/bin NemAp sync >/dev/null 2>&1
+    CLASSPATH=$EWF "$APP" /system/bin NemAp native >/dev/null 2>&1
 }
 
-leave_external() { # drop the marker once, then let the native path take over
-    [ -e "$ST/projection_net" ] || return 0
-    rm -f "$ST/projection_net"
-    restore_native
+leave_external() { # drop the cache once, then let the native path take over
+    local had=0
+    [ -e "$ST/projection_net" ] && had=1
+    rm -f "$ST/projection_net" "$ST/ext-ap.conf" "$ST/softap.md5"
+    [ "$had" = 1 ] && restore_native
 }
 
 once() {
@@ -78,10 +91,12 @@ once() {
     f=$(conf)
     [ -f "$f" ] || { leave_external; say "no external hotspot config"; return 0; }
     [ -f "$EWF" ] || { leave_external; say "no EWF nemap.jar"; return 0; }
-    [ "$(unquote "$(kv WIFI_MODE "$f")")" = ap ] || { leave_external; return 0; }
+    [ "$(unquote "$(kv WIFI_MODE "$f")")" = ap ] || {
+        leave_external; say "external hotspot is not in AP mode"; return 0; }
     ssid=$(unquote "$(kv AP_SSID "$f")")
     psk=$(unquote "$(kv AP_PASS "$f")")
-    if [ -z "$ssid" ] || [ ${#psk} -lt 8 ]; then
+    plen=$(printf '%s' "$psk" | wc -c | tr -d ' ')
+    if [ -z "$ssid" ] || [ "$plen" -lt 8 ]; then
         leave_external
         say "external hotspot is not WPA2: ssid=${ssid:-<empty>}"
         return 0
@@ -89,13 +104,17 @@ once() {
     new="ssid=$ssid
 psk=$psk"
     cur=$(cat "$ST/ext-ap.conf" 2>/dev/null)
-    [ "$cur" = "$new" ] && return 0
+    hash=$(md5 "$SOFTAP")
+    [ "$cur" = "$new" ] && [ "$(cat "$ST/softap.md5" 2>/dev/null)" = "$hash" ] && return 0
     mkdir -p "$ST" || return 0
     umask 077
     echo "$new" > "$ST/ext-ap.conf.tmp" || return 0
-    if out=$(CLASSPATH=$EWF "$APP" /system/bin NemAp extsync "$ST/ext-ap.conf.tmp" 2>&1); then
-        mv "$ST/ext-ap.conf.tmp" "$ST/ext-ap.conf"
-        echo "external $i $ssid" > "$ST/projection_net"
+    # Write the marker before EWF's apsync can undo the sync.
+    echo "external $i $ssid" > "$ST/projection_net" || {
+        rm -f "$ST/ext-ap.conf.tmp"; return 0; }
+    if out=$(CLASSPATH=$EWF "$APP" /system/bin NemAp extsync "$ST/ext-ap.conf.tmp" 2>&1) \
+            && mv "$ST/ext-ap.conf.tmp" "$ST/ext-ap.conf"; then
+        md5 "$SOFTAP" > "$ST/softap.md5"
         [ -n "$out" ] && say "$out"
     else
         rm -f "$ST/ext-ap.conf.tmp"

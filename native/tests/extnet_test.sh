@@ -14,7 +14,7 @@ mkdir -p "$EXTNET_ROOT/data/nemesis/epp/state" \
     "$EXTNET_ROOT/data/nemesis/apps/usbwifi.hotspot/config" \
     "$EXTNET_IFDIR"
 
-printf '#!/bin/sh\necho "$3 $4" >> %s/app.log\n[ -n "$FAKE_FAIL" ] && { echo "boom"; exit 1; }\necho "projection network set"\nexit 0\n' "$W" > "$APP_PROCESS"
+printf '#!/bin/sh\necho "$3 $4" >> %s/app.log\n[ "$3" = extsync ] && [ ! -e %s/root/data/nemesis/epp/state/projection_net ] && { echo "marker missing"; exit 1; }\n[ -n "$FAKE_FAIL" ] && { echo "boom"; exit 1; }\necho "projection network set"\nexit 0\n' "$W" "$W" > "$APP_PROCESS"
 chmod +x "$APP_PROCESS"
 : > "$EXTNET_EWF"
 
@@ -52,9 +52,9 @@ mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
 echo 'projection_net=1' > "$SETTINGS"
 echo "external rtwlan0 old" > "$STATE/projection_net"
 run
-check "Built-in: the native credentials are restored" 'grep -q "^sync $" "$W/app.log"'
+check "Built-in: the native credentials are restored" 'grep -q "^native $" "$W/app.log"'
 run
-check "Built-in: the restore runs once" '[ "$(grep -c "^sync $" "$W/app.log")" = 1 ]'
+check "Built-in: the restore runs once" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ]'
 
 reset
 mkdir "$EXTNET_IFDIR/rtwlan0"
@@ -93,8 +93,31 @@ reset
 mkdir "$EXTNET_IFDIR/rtwlan0"
 FAKE_FAIL=1 run || true
 check "NemAp failure: the state file is not kept" '[ ! -e "$STATE/ext-ap.conf" ]'
+check "NemAp failure: the marker is removed" '[ ! -e "$STATE/projection_net" ]'
 FAKE_FAIL= run
 check "NemAp recovers on the next run" 'grep -q "^extsync " "$W/app.log" && [ -e "$STATE/ext-ap.conf" ]'
+
+reset
+mkdir "$EXTNET_IFDIR/rtwlan0"
+run
+mkdir "$EXTNET_IFDIR/wlan0"
+echo 'projection_net=1' > "$SETTINGS"
+run
+check "Built-in: the external cache is removed" '[ ! -e "$STATE/ext-ap.conf" ]'
+rmdir "$EXTNET_IFDIR/wlan0"
+echo 'projection_net=2' > "$SETTINGS"
+run
+check "External after built-in: the sync runs again" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ]'
+
+reset
+mkdir "$EXTNET_IFDIR/rtwlan0"
+run
+mkdir -p "$EXTNET_ROOT/data/misc/wifi"
+echo "softap changed" > "$EXTNET_ROOT/data/misc/wifi/softap.conf"
+run
+check "A changed softap.conf triggers a sync" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ]'
+run
+check "An unchanged softap.conf is not synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ]'
 
 EPP=$W/epp
 EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
@@ -102,9 +125,10 @@ check "post.sh registers the projection_net switch" 'grep -qx "choices=Auto|Buil
 mkdir -p "$EPP/state" "$EXTNET_IFDIR/wlan0"
 echo "external rtwlan0 old" > "$EPP/state/projection_net"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"
+echo "oldhash" > "$EPP/state/softap.md5"
 : > "$W/app.log"
 EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
-check "postun.sh removes the switch and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ]'
-check "postun.sh restores the native credentials" 'grep -q "^sync $" "$W/app.log"'
+check "postun.sh removes the switch and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ]'
+check "postun.sh restores the native credentials" 'grep -q "^native $" "$W/app.log"'
 
 [ $fail = 0 ] && echo "extnet_test: PASS" || { echo "extnet_test: FAIL"; exit 1; }
