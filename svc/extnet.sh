@@ -18,19 +18,16 @@ SOFTAP=$R/data/misc/wifi/softap.conf
 CONF1=$R/data/nemesis/apps/usbwifi.hotspot/config/hotspot.conf
 CONF2=$R/data/nemesis/packages/usbwifi.hotspot/config/hotspot.conf
 
-# one line as it is: mksh's echo would turn a backslash in a PSK into an escape (printf: bash, in the host test)
-putline() {
-    print -r -- "$1" 2>/dev/null && return 0
-    printf '%s\n' "$1"
-}
+# one line as it is: mksh's echo would turn a backslash in a PSK into an escape
+putline() { print -r -- "$1"; }
 say() { echo "$(date '+%m-%d %H:%M:%S') $*"; }
 # the same line again (a check every 10 s) is not logged again
 say1() { [ "$*" = "$LAST" ] && return 0; LAST=$*; say "$@"; }
 
-# toolbox md5 on the unit; coreutils' in the host test
+# toolbox md5 (the host test puts one on PATH)
 sum() {
     local v
-    v=$(md5 "$1" 2>/dev/null) || v=$(md5sum "$1" 2>/dev/null) || return 0
+    v=$(md5 "$1" 2>/dev/null) || return 0
     echo "${v%% *}"
 }
 

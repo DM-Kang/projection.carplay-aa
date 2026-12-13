@@ -2,9 +2,14 @@
 # Host only: svc/extnet.sh against a fake external hotspot and app_process.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
-SH=${EXTNET_SH:-bash}
+SH=${EXTNET_SH:-mksh} # the unit's shell: the scripts use print
 W=$(mktemp -d)
 trap 'rm -rf "$W"' EXIT
+# the unit's toolbox md5 ("<hash>  <file>"), from coreutils
+mkdir -p "$W/bin"
+printf '#!/bin/sh\nexec md5sum "$@"\n' > "$W/bin/md5"
+chmod +x "$W/bin/md5"
+export PATH=$W/bin:$PATH
 
 export EXTNET_ROOT=$W/root
 export EXTNET_IFDIR=$W/net
@@ -137,10 +142,6 @@ rm -rf "$EXTNET_IFDIR"/*
 mkdir -p "$EXTNET_IFDIR/rtwlan1"
 check "status: the last projection_net line wins" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter (rtwlan1)"'
 
-# The unit's toolbox has none of these (NEMESIS .cursor/rules/hu-shell.mdc); bash on a PC does, so the runs above
-# would pass anyway. printf only as putline's fallback, after print.
-bad=$(cd "$ROOT" && grep -nE '(^|[^a-z_-])(sed|awk|head|tail|wc|cut|tr|od|find|xargs|sort|uniq|expr|basename|dirname|busybox|toybox|md5sum)( |$)|<<' \
-    svc/extnet.sh bin/status.sh bin/extnet-status.sh scripts/post.sh scripts/postun.sh | grep -v -e ':[0-9]*: *#' -e 'md5sum "\$1"' || true)
-check "unit scripts call only what the unit has" '[ -z "$bad" ] || { echo "$bad"; false; }'
+# Commands the unit lacks are caught by projection-tools' ci/pkgcheck.py (every head-unit script, in CI).
 
 [ $fail = 0 ] && echo "extnet_test: PASS" || { echo "extnet_test: FAIL"; exit 1; }

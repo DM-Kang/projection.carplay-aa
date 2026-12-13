@@ -18,7 +18,7 @@ is left alone.
 
 ## Tests
 
-`bash native/tests/extnet_test.sh` (host only: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts).
+`bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
 
 ## Building
 
