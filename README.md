@@ -12,8 +12,9 @@ For cars without the factory Wi-Fi module, the package also accepts a hotspot fr
 
 `svc/extnet.sh` reads the external hotspot's SSID and PSK from the HKG package's `hotspot.conf` and calls EWF's
 `NemAp extsync` (wireless.projection 2.0.6 or later). That copies them into the native `ConnectivitySSID` and
-`ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. The owner's hotspot
-configuration is left alone.
+`ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. It also updates the
+projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the owner's hotspot)
+is left alone.
 
 ## Tests
 
