@@ -25,7 +25,7 @@ is left alone.
 - Package zip: `python3 tools/make_nemesis_package.py <this folder> -o projection.carplay-aa.zip` from the NEMESIS repository.
 - LivePatch packs (`files/porter/`) are made with the NEMESIS porter (`porter/`, `tools/porter.sh`). The stock head-unit
   apps they are made from belong to the manufacturer and are not published (`native/porter/` stays out of git).
-- Not in git: `files/libCarPlayConverter.so` (built from `native/converter.c` with the NDK, as its header says, then `native/livepatch/strip_gnu_dynamic.py`). Add it before packaging.
+- Not in git: `files/libCarPlayConverter.so`, built from `native/converter.c` by `.github/package-build.sh` (NDK r27d, API 21, then `native/livepatch/strip_gnu_dynamic.py`; CI and releases run it). Add it before packaging by hand.
 
 ## History
 
