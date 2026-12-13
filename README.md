@@ -4,6 +4,22 @@ Wireless CarPlay and a steadier Android Auto.
 
 A [NEMESIS](https://github.com/xwtk/hmg_nemesis) package (`id=projection.carplay-aa`) for the Gen5W head unit. Install it from the NEMESIS Package Store.
 
+## External USB Wi-Fi
+
+For cars without the factory Wi-Fi module, the package also accepts a hotspot from an external USB adapter. The
+`Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or `External adapter`.
+`Auto` uses the built-in module when `wlan0` exists and otherwise the external adapter's `rtwlan0`.
+
+`svc/extnet.sh` reads the external hotspot's SSID and PSK from the HKG package's `hotspot.conf` and calls EWF's
+`NemAp extsync` (wireless.projection 2.0.7 or later). That copies them into the native `ConnectivitySSID` and
+`ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. It also updates the
+projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the owner's hotspot)
+is left alone.
+
+## Tests
+
+`bash native/tests/extnet_test.sh` (host only: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts).
+
 ## Building
 
 - Package zip: `python3 tools/make_nemesis_package.py <this folder> -o projection.carplay-aa.zip` from the NEMESIS repository.
