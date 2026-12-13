@@ -4,13 +4,13 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.12
+package-version=1.0.13
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="External USB Wi-Fi; ports on ECOHMCSE, KOR and ECOKMC 250818"
+changelog="A profile switch ends wireless CarPlay, so the next driver's phone can connect"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -32,6 +32,9 @@ postuninstall=scripts/postun.sh
 ;   GPM_CUSTOM_SHORTCUT (wireless/service/NemKey) instead of the connection popup, which knows only PP's own devices.
 ; - PhoneProjection: a profile switch (wireless/service/e.onUserSwitched) skips deleteAllDeviceInfo while a CarPlay
 ;   or Android Auto session is up (NemKey.live), so PP no longer forgets the phone that is still connected.
+; - A profile switch also ends wireless CarPlay, as the factory Android Auto app ends its own session: PP sends
+;   com.nemesis.carplay.PROFILE (NemKey.profile), DiPO ends a wireless session and leaves a USB one (e/b.nemProfile), and
+;   Bluetooth lifts the "ended on the HU" hold and skips the media reconnect for 10 s (Wlcp.profile).
 ; - DiPO: split screen streams CarPlay 1280 wide on wireless too (e/a/i.mU dropped its isSupportWirelessCarPlay
 ;   gate). The feature comes from wireless.projection on these wired-only units; the wireless branch kept 1920 while
 ;   the view and the declared physical width were split-sized, so touches were off.
