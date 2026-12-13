@@ -1,0 +1,1 @@
+Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->ac(Landroid/bluetooth/BluetoothDevice;)Z on ECOHMCSE USA V013.010 241127: the same, its log lines print the address unmasked (no com/android/bluetooth/a.i)

@@ -1,0 +1,29 @@
+# Template, not used until saved as overrides/PhoneProjection/92a13bdc6e80825d.ref
+# (or as overrides/<app>/92a13bdc6e80825d.ref in the package), then install the package again.
+# Template, not used until saved as this file name: only the name counts, the text is a note.
+# The patch uses Lcom/daudio/app/phoneprojection/c/b;->r(Ljava/lang/String;)Z, which is not the same on this build, from code it adds:
+#   Lcom/daudio/app/phoneprojection/wireless/service/NemAa;-> (added)
+# Save this file only if, having read it below, you find it means the same for the patch.
+# Lcom/daudio/app/phoneprojection/c/b;->r(Ljava/lang/String;)Z on this build (its names):
+#     .method public final r(Ljava/lang/String;)Z
+#     .registers 6
+#     const/4 v0, 0x0
+#     iget-object v1, p0, Lcom/daudio/app/phoneprojection/c/b;->xt:Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager;
+#     if-eqz v1, :cond_b
+#     iget-object v0, p0, Lcom/daudio/app/phoneprojection/c/b;->xt:Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager;
+#     invoke-virtual {v0, p1}, Lcom/broadcom/bt/hfdevice/hfbtcm/HfDeviceBTCMManager;->IbtcmIsSppConnectedDevice(Ljava/lang/String;)Z
+#     move-result v0
+#     :cond_b
+#     sget-object v1, Lcom/daudio/app/phoneprojection/c/b;->LOG_TAG:Ljava/lang/String;
+#     new-instance v2, Ljava/lang/StringBuilder;
+#     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+#     const-string v3, "isSppConnected() ret = "
+#     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+#     move-result-object v2
+#     invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Z)Ljava/lang/StringBuilder;
+#     move-result-object v2
+#     invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+#     move-result-object v2
+#     invoke-static {v1, v2}, Lcom/daudio/app/phoneprojection/b/c;->d(Ljava/lang/String;Ljava/lang/String;)V
+#     return v0
+#     .end method

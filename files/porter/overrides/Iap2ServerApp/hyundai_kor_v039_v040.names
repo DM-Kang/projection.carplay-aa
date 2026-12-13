@@ -1,0 +1,14 @@
+# HYUNDAI.KOR.0000.V039.001.260902 and V040.001.261103 (wp_daudioplus, same Iap2ServerApp): its Iap2Service names
+# are obfuscated where stock's are readable, so Learn cannot pair them. Found by log strings and call order.
+C	Lcom/tcc/iap2server/Iap2Service$1;	Lcom/tcc/iap2server/f;
+M	Lcom/tcc/iap2server/Iap2Service$1;->this$0:Lcom/tcc/iap2server/Iap2Service;	bX
+M	Lcom/tcc/iap2server/Iap2Service;->OnSendWifiInformation()V	aI
+M	Lcom/tcc/iap2server/Iap2Service;->updateWirelessCarplayStatus(Ljava/lang/Object;)V	g
+M	Lcom/tcc/iap2server/Iap2Service;->setWirelessCarplayStatusMsg(Lcom/tcc/iap2/Iap2NotiMsg;)V	B
+M	Lcom/tcc/iap2server/Iap2Service;->onSendConnected(ILcom/tcc/iap2/IIap2Listener;Ljava/lang/String;)V	a
+M	Lcom/tcc/iap2server/Iap2Service;->onSendConnected(ILjava/lang/String;)V	a
+M	Lcom/tcc/iap2server/Iap2Service;->access$500(Lcom/tcc/iap2server/Iap2Service;Ljava/lang/String;)V	a
+M	Lcom/tcc/iap2server/Iap2Service;->access$600(Lcom/tcc/iap2server/Iap2Service;I)V	a
+M	Lcom/tcc/iap2server/Iap2Service;->access$700(Lcom/tcc/iap2server/Iap2Service;I)V	b
+M	Lcom/tcc/iap2server/Iap2Service;->mComponent:I	dx
+M	Lcom/tcc/iap2server/Iap2Service;->mMsgQueue:Ljava/util/concurrent/BlockingQueue;	dA
