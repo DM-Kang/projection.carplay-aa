@@ -190,7 +190,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp$End; com/broadcom/bt/service/btcmservice/Wlcp$End.smali 38
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$End; com/broadcom/bt/service/btcmservice/Wlcp$End.smali 55
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$End;
 .super Landroid/content/BroadcastReceiver;
 .source "Wlcp.java"
@@ -207,6 +207,23 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$End; com/broadcom/bt/service/btcmser
 .method public onReceive(Landroid/content/Context;Landroid/content/Intent;)V
     .registers 5
 
+    const-string v0, "com.nemesis.carplay.PROFILE"
+
+    invoke-virtual {p2}, Landroid/content/Intent;->getAction()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_cp
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->profile()V
+
+    return-void
+
+    :cond_cp
     const-string v0, "nem_aa"
 
     const/4 v1, 0x0
@@ -747,7 +764,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3378
+N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3460
 .class public final Lcom/broadcom/bt/service/btcmservice/Wlcp;
 .super Lcom/tcc/iap2/IIap2Listener$Stub;
 .source "Wlcp.java"
@@ -784,6 +801,9 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
 # Bumped on every projection status change; a media reconnect chain stops once it moves.
 .field static volatile sMediaGen:I
+
+# elapsedRealtime of the last driver profile switch
+.field private static volatile sProfAt:J
 
 # elapsedRealtime when the AA button ended CarPlay (0 = never); Wlcp$Media stays off for 60 s after.
 .field static volatile sAaAt:J
@@ -3178,6 +3198,10 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     invoke-direct {v1, v2}, Landroid/content/IntentFilter;-><init>(Ljava/lang/String;)V
 
+    const-string v2, "com.nemesis.carplay.PROFILE"
+
+    invoke-virtual {v1, v2}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
+
     new-instance v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$End;
 
     invoke-direct {v2}, Lcom/broadcom/bt/service/btcmservice/Wlcp$End;-><init>()V
@@ -3378,8 +3402,14 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sMediaGen:I
 
-    # Media reconnect reacts to projection ending; the car-off drop must not trigger it.
+    # Media reconnect reacts to projection ending; the car-off drop and a profile switch must not trigger it.
     sget-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sCarOff:Z
+
+    if-nez v0, :cond_ret
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->switching()Z
+
+    move-result v0
 
     if-nez v0, :cond_ret
 
@@ -3407,6 +3437,75 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     :cond_ret
     return-void
+.end method
+
+# The driver profile changed: the last driver ending CarPlay on the HU no longer holds it back, and a media
+# reconnect still waiting would reach for the old profile's phone.
+.method public static profile()V
+    .registers 2
+
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v0
+
+    sput-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sProfAt:J
+
+    sget v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sMediaGen:I
+
+    add-int/lit8 v0, v0, 0x1
+
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sMediaGen:I
+
+    sget-object v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sOff:Ljava/lang/String;
+
+    if-eqz v0, :cond_ret
+
+    const/4 v0, 0x0
+
+    sput-object v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sOff:Ljava/lang/String;
+
+    const-string v0, "WlcpBridge"
+
+    const-string v1, "driver profile changed: CarPlay no longer waits for its button"
+
+    invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    :cond_ret
+    return-void
+.end method
+
+# The first 10 s after a profile switch: Bluetooth restarts and connects the new profile's phones by itself.
+.method private static switching()Z
+    .registers 4
+
+    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sProfAt:J
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v2, v0, v2
+
+    if-eqz v2, :cond_no
+
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v2
+
+    sub-long/2addr v2, v0
+
+    const-wide/16 v0, 0x2710
+
+    cmp-long v0, v2, v0
+
+    if-gez v0, :cond_no
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_no
+    const/4 v0, 0x0
+
+    return v0
 .end method
 
 .method public static clearOff(Ljava/lang/String;)V
@@ -28582,12 +28681,14 @@ R Landroid/content/Context; registerReceiver(Landroid/content/BroadcastReceiver;
 R Landroid/content/Context; sendBroadcast(Landroid/content/Intent;)V
 R Landroid/content/Intent; <init>()V
 R Landroid/content/Intent; <init>(Ljava/lang/String;)V
+R Landroid/content/Intent; getAction()Ljava/lang/String;
 R Landroid/content/Intent; getBooleanExtra(Ljava/lang/String;Z)Z
 R Landroid/content/Intent; getIntExtra(Ljava/lang/String;I)I
 R Landroid/content/Intent; putExtra(Ljava/lang/String;I)Landroid/content/Intent;
 R Landroid/content/Intent; putExtra(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
 R Landroid/content/Intent; setClassName(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
 R Landroid/content/IntentFilter; <init>(Ljava/lang/String;)V
+R Landroid/content/IntentFilter; addAction(Ljava/lang/String;)V
 R Landroid/os/Binder; <init>()V
 R Landroid/os/Binder; attachInterface(Landroid/os/IInterface;Ljava/lang/String;)V
 R Landroid/os/Binder; onTransact(ILandroid/os/Parcel;Landroid/os/Parcel;I)Z
@@ -28754,6 +28855,7 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; onVehicleOn()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; other(Ljava/lang/String;Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; panelOff()Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; postTick()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; profile()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; readDone(Lcom/tcc/iap2/IIap2Service;[BI)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; recent(Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; regEnd()V
@@ -28768,12 +28870,14 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; sManAddr:Ljava/lang/String;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sManUntil:J
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sMediaGen:I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sOff:Ljava/lang/String;
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; sProfAt:J
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sSpp:Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sSppAt:J
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sUp:Ljava/util/HashMap;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sppBusy(Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sppState(Lcom/broadcom/bt/service/btcmservice/J;Ljava/lang/String;)I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sppUp(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Lcom/broadcom/bt/service/btcmservice/J;Landroid/bluetooth/BluetoothDevice;)V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; switching()Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; takeover(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;I)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; triggerComp5()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; upAt(Landroid/bluetooth/BluetoothDevice;)V

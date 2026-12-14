@@ -686,7 +686,7 @@ N Lcom/daudio/app/phoneprojection/wireless/service/NemHf; com/daudio/app/phonepr
     return-void
 .end method
 
-N Lcom/daudio/app/phoneprojection/wireless/service/NemKey; com/daudio/app/phoneprojection/wireless/service/NemKey.smali 132
+N Lcom/daudio/app/phoneprojection/wireless/service/NemKey; com/daudio/app/phoneprojection/wireless/service/NemKey.smali 158
 .class final Lcom/daudio/app/phoneprojection/wireless/service/NemKey;
 .super Ljava/lang/Object;
 
@@ -767,6 +767,32 @@ N Lcom/daudio/app/phoneprojection/wireless/service/NemKey; com/daudio/app/phonep
 
     :cond_none
     return v3
+.end method
+
+# The driver profile changed. DiPO ends a wireless CarPlay session (GPM ends Android Auto itself), and Bluetooth
+# forgets that the last driver ended CarPlay on the HU.
+.method static profile(Landroid/content/Context;)V
+    .registers 3
+
+    if-eqz p0, :cond_ret
+
+    :try_start_0
+    new-instance v0, Landroid/content/Intent;
+
+    const-string v1, "com.nemesis.carplay.PROFILE"
+
+    invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {p0, v0}, Landroid/content/Context;->sendBroadcast(Landroid/content/Intent;)V
+
+    const-string v0, "NemKey"
+
+    invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :cond_ret
+
+    :cond_ret
+    return-void
 .end method
 
 # A CarPlay or Android Auto session is running (DiPO / GPM published its phone).
@@ -1031,7 +1057,8 @@ E
 C Lcom/daudio/app/phoneprojection/wireless/service/e;
 K onUserSwitched(IZ)V
 M bb73b71959c9d66e 0 2
-H 6 6 4 8 6e9f9f2e87264246 3
+H 6 6 4 8 6e9f9f2e87264246 4
+invoke-static {v0}, Lcom/daudio/app/phoneprojection/wireless/service/NemKey;->profile(Landroid/content/Context;)V
 invoke-static {v0}, Lcom/daudio/app/phoneprojection/wireless/service/NemKey;->live(Landroid/content/Context;)Z
 move-result v1
 if-nez v1, :nem_keep
@@ -1155,6 +1182,7 @@ R Lcom/daudio/app/phoneprojection/wireless/service/NemHf; lastAt:J
 R Lcom/daudio/app/phoneprojection/wireless/service/NemHf; onStatus(Landroid/phoneprojection/WLDeviceInfo;I)V
 R Lcom/daudio/app/phoneprojection/wireless/service/NemKey; front(Landroid/content/Context;)Z
 R Lcom/daudio/app/phoneprojection/wireless/service/NemKey; live(Landroid/content/Context;)Z
+R Lcom/daudio/app/phoneprojection/wireless/service/NemKey; profile(Landroid/content/Context;)V
 R Lcom/daudio/app/phoneprojection/wireless/service/WirelessPhoneProjectionService; LOG_TAG:Ljava/lang/String;
 R Lcom/daudio/app/phoneprojection/wireless/service/WirelessPhoneProjectionService; a(Landroid/os/Message;J)V
 R Lcom/daudio/app/phoneprojection/wireless/service/WirelessPhoneProjectionService; a(Lcom/daudio/app/phoneprojection/wireless/service/WirelessPhoneProjectionService;Ljava/lang/String;I)V
