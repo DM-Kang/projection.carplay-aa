@@ -4,13 +4,13 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.12
+package-version=1.0.14
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="External USB Wi-Fi; ports on ECOHMCSE, KOR and ECOKMC 250818"
+changelog="A USB stick no longer blocks wireless Android Auto"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -40,6 +40,8 @@ postuninstall=scripts/postun.sh
 ; - DiPO: onModeChanged (e/m) skipped a mode equal to its last one even when DipoService still held another screen (a new
 ;   session repeating the last one's owners after the first change was dropped as "carplay finished"). The activity then saw
 ;   Accessory, requested the UI every second and closed after 15 s. SAME now also needs DipoService's screen to match.
+; - Android Auto: a USB stick no longer blocks the wireless session. Any USB device starts the app's wired mode, and it
+;   stayed on when the app then found only storage. NemUsb takes it back after that check; a phone on the cable keeps it.
 ; - overrides for CEEV CAN 250818 (feature/epp-ewf).
 ; - Android Auto navigation bridge (native/livepatch/nav_bridge.c, applied by projection.turn-by-turn's recv kind): the trip call
 ;   (onNextTurnDistance, units 0x100) also carries 0x10000 while destinations[0] of the last NavigationState (0x8006) has Google Maps'
