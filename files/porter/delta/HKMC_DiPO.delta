@@ -300,6 +300,31 @@ A nemIdle()V 18
     :cond_ret
     return-void
 .end method
+A nemProfile()V 24
+.method public final nemProfile()V
+    .registers 3
+
+    # The driver profile changed. Wireless CarPlay runs on over Wi-Fi when Bluetooth restarts for the new profile
+    # and blocks its phone, so it ends here. A cable session stays; one that has already ended is left alone.
+    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->wlcpClient:Z
+
+    if-eqz v0, :cond_ret
+
+    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemStopped:Z
+
+    if-nez v0, :cond_ret
+
+    iget-object v0, p0, Lcom/daudio/app/dipo/e/b;->LOG_TAG:Ljava/lang/String;
+
+    const-string v1, "nemProfile(): driver profile changed, ending wireless CarPlay"
+
+    invoke-static {v0, v1}, Lcom/daudio/app/dipo/a/a;->i(Ljava/lang/String;Ljava/lang/String;)V
+
+    invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemDisconnect()V
+
+    :cond_ret
+    return-void
+.end method
 A nemEnsure()V 12
 .method public final nemEnsure()V
     .registers 2
@@ -678,11 +703,11 @@ K k(Lcom/daudio/app/dipo/service/DipoService;)Lcom/daudio/app/dipo/e/b;
 M d6a2b9b832513b86 0 1
 H 0 1 0 3 311d7b1b628e683c 1
 .method public static synthetic k(Lcom/daudio/app/dipo/service/DipoService;)Lcom/daudio/app/dipo/e/b;
-A attachBaseContext(Landroid/content/Context;)V 31
+A attachBaseContext(Landroid/content/Context;)V 35
 .method protected attachBaseContext(Landroid/content/Context;)V
     .registers 4
 
-    # EPP: NemDisc takes CarPlay disconnect/idle/go from the other apps. Registered here, not in onCreate,
+    # EPP: NemDisc takes CarPlay disconnect/idle/go/profile from the other apps. Registered here, not in onCreate,
     # so onCreate stays stock; broadcasts reach it on the main thread only after onCreate has run.
     invoke-super {p0, p1}, Lcom/hkmc/app/HKMCService;->attachBaseContext(Landroid/content/Context;)V
 
@@ -699,6 +724,10 @@ A attachBaseContext(Landroid/content/Context;)V 31
     invoke-virtual {v0, v1}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
 
     const-string v1, "com.nemesis.carplay.GO"
+
+    invoke-virtual {v0, v1}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
+
+    const-string v1, "com.nemesis.carplay.PROFILE"
 
     invoke-virtual {v0, v1}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
 
@@ -958,7 +987,7 @@ A nemEnsureAddr()V 12
     return-void
 .end method
 E
-N Lcom/daudio/app/dipo/service/NemDisc; com/daudio/app/dipo/service/NemDisc.smali 66
+N Lcom/daudio/app/dipo/service/NemDisc; com/daudio/app/dipo/service/NemDisc.smali 83
 .class final Lcom/daudio/app/dipo/service/NemDisc;
 .super Landroid/content/BroadcastReceiver;
 
@@ -1019,6 +1048,23 @@ N Lcom/daudio/app/dipo/service/NemDisc; com/daudio/app/dipo/service/NemDisc.smal
     return-void
 
     :cond_disc
+    const-string v1, "com.nemesis.carplay.PROFILE"
+
+    invoke-virtual {p2}, Landroid/content/Intent;->getAction()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v1, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_end
+
+    invoke-virtual {v0}, Lcom/daudio/app/dipo/e/b;->nemProfile()V
+
+    return-void
+
+    :cond_end
     invoke-virtual {v0}, Lcom/daudio/app/dipo/e/b;->nemDisconnect()V
 
     :cond_a
@@ -1331,6 +1377,7 @@ R Lcom/daudio/app/dipo/e/b; nemGen:I
 R Lcom/daudio/app/dipo/e/b; nemGo()V
 R Lcom/daudio/app/dipo/e/b; nemIdle()V
 R Lcom/daudio/app/dipo/e/b; nemKey()V
+R Lcom/daudio/app/dipo/e/b; nemProfile()V
 R Lcom/daudio/app/dipo/e/b; nemSess:Z
 R Lcom/daudio/app/dipo/e/b; nemSessOn()V
 R Lcom/daudio/app/dipo/e/b; nemStopped:Z
