@@ -1,3 +1,515 @@
+C Lcom/google/android/projection/service/GalReceiverService$ConnectionHandler;
+A dispatchMessage(Landroid/os/Message;)V 24
+.method public dispatchMessage(Landroid/os/Message;)V
+    .registers 5
+
+    # the number first: handling the message may change it
+    iget v0, p1, Landroid/os/Message;->what:I
+
+    iget-object v1, p0, Lcom/google/android/projection/service/GalReceiverService$ConnectionHandler;->this$0:Lcom/google/android/projection/service/GalReceiverService;
+
+    # NemUsb's own
+    const/16 v2, 0x4e55
+
+    if-ne v0, v2, :cond_app
+
+    invoke-static {p0, v1}, Lcom/google/android/projection/service/NemUsb;->look(Landroid/os/Handler;Landroid/content/ContextWrapper;)V
+
+    return-void
+
+    :cond_app
+    invoke-super {p0, p1}, Landroid/os/Handler;->dispatchMessage(Landroid/os/Message;)V
+
+    invoke-static {p0, v1, v0}, Lcom/google/android/projection/service/NemUsb;->handled(Landroid/os/Handler;Landroid/content/ContextWrapper;I)V
+
+    return-void
+.end method
+E
+C Lcom/google/android/projection/service/GalReceiverService;
+A getSystemService(Ljava/lang/String;)Ljava/lang/Object; 12
+.method public getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+    .registers 3
+
+    # the app asks for "usb" each time it looks for a phone on the cable
+    invoke-static {p0, p1}, Lcom/google/android/projection/service/NemUsb;->asked(Landroid/content/ContextWrapper;Ljava/lang/String;)V
+
+    invoke-super {p0, p1}, Landroid/content/ContextWrapper;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+E
+N Lcom/google/android/projection/service/NemUsb; com/google/android/projection/service/NemUsb.smali 469
+.class final Lcom/google/android/projection/service/NemUsb;
+.super Ljava/lang/Object;
+
+
+# Any USB device that is plugged in sets the wired start mode. If it is no phone, the app stops there and leaves the
+# mode set, and every wireless start is refused until the app restarts, with the device pulled out or not. This takes
+# the mode back once the app has found no phone:
+# - a USB stick: after the app's own check of it, which also tells a phone that shows up as a CD drive first.
+# - anything else (keyboard, mouse, hub, audio): the app does no check, so one is made here 1.1 s after it looked.
+# The app's members are looked up by name: a build without one of them keeps the factory behaviour and still ports.
+
+
+# static fields
+.field private static sNoLook:Z
+
+.field private static sOff:Z
+
+
+# direct methods
+.method private constructor <init>()V
+    .registers 1
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    return-void
+.end method
+
+# service s has asked for a system service
+.method static asked(Landroid/content/ContextWrapper;Ljava/lang/String;)V
+    .registers 6
+
+    sget-boolean v0, Lcom/google/android/projection/service/NemUsb;->sNoLook:Z
+
+    if-nez v0, :cond_ret
+
+    const-string v0, "usb"
+
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_ret
+
+    :try_start_0
+    invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v0
+
+    const-string v1, "mConnectionHandler"
+
+    invoke-static {v0, v1}, Lcom/google/android/projection/service/NemUsb;->field(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/reflect/Field;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p0}, Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/os/Handler;
+
+    if-eqz v0, :cond_ret
+
+    # one check after the last of several devices
+    const/16 v1, 0x4e55
+
+    invoke-virtual {v0, v1}, Landroid/os/Handler;->removeMessages(I)V
+
+    const-wide/16 v2, 0x44c
+
+    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->sendEmptyMessageDelayed(IJ)Z
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    :cond_ret
+    return-void
+
+    :catch_0
+    move-exception v0
+
+    const/4 v1, 0x1
+
+    sput-boolean v1, Lcom/google/android/projection/service/NemUsb;->sNoLook:Z
+
+    invoke-static {v0}, Lcom/google/android/projection/service/NemUsb;->missing(Ljava/lang/Exception;)V
+
+    return-void
+.end method
+
+# the connection handler h of service s has handled message what
+.method static handled(Landroid/os/Handler;Landroid/content/ContextWrapper;I)V
+    .registers 5
+
+    sget-boolean v0, Lcom/google/android/projection/service/NemUsb;->sOff:Z
+
+    if-nez v0, :cond_ret
+
+    :try_start_0
+    const-string v0, "MSG_INSTALLERTYPE"
+
+    invoke-static {p0, v0}, Lcom/google/android/projection/service/NemUsb;->id(Landroid/os/Handler;Ljava/lang/String;)I
+
+    move-result v0
+
+    if-ne p2, v0, :cond_ret
+
+    const-string v0, "NemUsb : USB storage, not a phone: the wired start is taken back"
+
+    invoke-static {p0, p1, v0}, Lcom/google/android/projection/service/NemUsb;->back(Landroid/os/Handler;Landroid/content/ContextWrapper;Ljava/lang/String;)V
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    :cond_ret
+    return-void
+
+    :catch_0
+    move-exception v0
+
+    const/4 v1, 0x1
+
+    sput-boolean v1, Lcom/google/android/projection/service/NemUsb;->sOff:Z
+
+    invoke-static {v0}, Lcom/google/android/projection/service/NemUsb;->missing(Ljava/lang/Exception;)V
+
+    return-void
+.end method
+
+# the check asked() has put off
+.method static look(Landroid/os/Handler;Landroid/content/ContextWrapper;)V
+    .registers 4
+
+    :try_start_0
+    invoke-static {p1}, Lcom/google/android/projection/service/NemUsb;->noPhone(Landroid/content/ContextWrapper;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_ret
+
+    const-string v0, "NemUsb : no phone on USB: the wired start is taken back"
+
+    invoke-static {p0, p1, v0}, Lcom/google/android/projection/service/NemUsb;->back(Landroid/os/Handler;Landroid/content/ContextWrapper;Ljava/lang/String;)V
+    :try_end_0
+    .catch Ljava/lang/Exception; {:try_start_0 .. :try_end_0} :catch_0
+
+    :cond_ret
+    return-void
+
+    :catch_0
+    move-exception v0
+
+    const/4 v1, 0x1
+
+    sput-boolean v1, Lcom/google/android/projection/service/NemUsb;->sNoLook:Z
+
+    invoke-static {v0}, Lcom/google/android/projection/service/NemUsb;->missing(Ljava/lang/Exception;)V
+
+    return-void
+.end method
+
+# Nothing on USB that the app would take for a phone or check as storage. Those are left to the app: a phone can also
+# be waiting for the driver's answer to the question which phone to use.
+.method private static noPhone(Landroid/content/ContextWrapper;)Z
+    .registers 8
+
+    invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v0
+
+    const-string v1, "DAUDIO_VID"
+
+    invoke-static {v0, v1}, Lcom/google/android/projection/service/NemUsb;->field(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/reflect/Field;
+
+    move-result-object v0
+
+    const/4 v1, 0x0
+
+    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v1
+
+    check-cast v1, [I
+
+    invoke-virtual {p0}, Landroid/content/ContextWrapper;->getBaseContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    const-string v2, "usb"
+
+    invoke-virtual {v0, v2}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/hardware/usb/UsbManager;
+
+    invoke-virtual {v0}, Landroid/hardware/usb/UsbManager;->getDeviceList()Ljava/util/HashMap;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/util/HashMap;->values()Ljava/util/Collection;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Ljava/util/Collection;->iterator()Ljava/util/Iterator;
+
+    move-result-object v0
+
+    :goto_dev
+    invoke-interface {v0}, Ljava/util/Iterator;->hasNext()Z
+
+    move-result v2
+
+    if-nez v2, :cond_dev
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_dev
+    invoke-interface {v0}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+
+    move-result-object v2
+
+    check-cast v2, Landroid/hardware/usb/UsbDevice;
+
+    # the car's own devices, like the modem, and the others the app never starts for
+    invoke-virtual {v2}, Landroid/hardware/usb/UsbDevice;->getVendorId()I
+
+    move-result v3
+
+    array-length v4, v1
+
+    :goto_vid
+    add-int/lit8 v4, v4, -0x1
+
+    if-ltz v4, :cond_other
+
+    aget v5, v1, v4
+
+    if-ne v5, v3, :goto_vid
+
+    goto :goto_dev
+
+    :cond_other
+    invoke-virtual {v2}, Landroid/hardware/usb/UsbDevice;->getInterfaceCount()I
+
+    move-result v3
+
+    if-nez v3, :goto_if
+
+    # a phone that only charges can look like this, and may be the one in that question while another runs wireless
+    const-string v4, "getGpmSessionConnectMode"
+
+    const/4 v5, 0x0
+
+    invoke-static {p0, v4, v5, v5}, Lcom/google/android/projection/service/NemUsb;->call(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Object;)I
+
+    move-result v4
+
+    if-nez v4, :cond_phone
+
+    goto :goto_dev
+
+    :goto_if
+    add-int/lit8 v3, v3, -0x1
+
+    if-ltz v3, :goto_dev
+
+    invoke-virtual {v2, v3}, Landroid/hardware/usb/UsbDevice;->getInterface(I)Landroid/hardware/usb/UsbInterface;
+
+    move-result-object v4
+
+    invoke-virtual {v4}, Landroid/hardware/usb/UsbInterface;->getInterfaceClass()I
+
+    move-result v4
+
+    # vendor specific, still image (MTP), storage
+    const/16 v5, 0xff
+
+    if-eq v4, v5, :cond_phone
+
+    const/4 v5, 0x6
+
+    if-eq v4, v5, :cond_phone
+
+    const/16 v5, 0x8
+
+    if-eq v4, v5, :cond_phone
+
+    goto :goto_if
+
+    :cond_phone
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
+# takes the wired start back, unless it still goes on
+.method private static back(Landroid/os/Handler;Landroid/content/ContextWrapper;Ljava/lang/String;)V
+    .registers 7
+
+    # the stick was not ready yet and is checked again
+    const-string v0, "MSG_INSTALLERTYPE"
+
+    invoke-static {p0, v0}, Lcom/google/android/projection/service/NemUsb;->id(Landroid/os/Handler;Ljava/lang/String;)I
+
+    move-result v0
+
+    invoke-virtual {p0, v0}, Landroid/os/Handler;->hasMessages(I)Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    # a phone was found: its USB link starts next
+    const-string v0, "MSG_USB_TRANSPORT_INIT"
+
+    invoke-static {p0, v0}, Lcom/google/android/projection/service/NemUsb;->id(Landroid/os/Handler;Ljava/lang/String;)I
+
+    move-result v0
+
+    invoke-virtual {p0, v0}, Landroid/os/Handler;->hasMessages(I)Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    # 1 is a wired start
+    const-string v0, "getGpmStartMode"
+
+    const/4 v3, 0x0
+
+    invoke-static {p1, v0, v3, v3}, Lcom/google/android/projection/service/NemUsb;->call(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Object;)I
+
+    move-result v0
+
+    const/4 v1, 0x1
+
+    if-ne v0, v1, :cond_ret
+
+    # from 3 on a phone is connecting over the cable
+    const-string v0, "getGpmStatus"
+
+    sget-object v1, Ljava/lang/Boolean;->TYPE:Ljava/lang/Class;
+
+    sget-object v2, Ljava/lang/Boolean;->FALSE:Ljava/lang/Boolean;
+
+    invoke-static {p1, v0, v1, v2}, Lcom/google/android/projection/service/NemUsb;->call(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Object;)I
+
+    move-result v0
+
+    const/4 v1, 0x3
+
+    if-ge v0, v1, :cond_ret
+
+    const-string v0, "setGpmStartMode"
+
+    sget-object v1, Ljava/lang/Integer;->TYPE:Ljava/lang/Class;
+
+    const/4 v2, 0x0
+
+    invoke-static {v2}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v2
+
+    invoke-static {p1, v0, v1, v2}, Lcom/google/android/projection/service/NemUsb;->call(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Object;)I
+
+    const-string v0, "AAProjection"
+
+    invoke-static {v0, p2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    :cond_ret
+    return-void
+.end method
+
+# o's public method by that name, with no argument or one of type t; 0 if it returns nothing
+.method private static call(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Object;)I
+    .registers 8
+
+    const/4 v0, 0x0
+
+    if-eqz p2, :cond_0
+
+    const/4 v0, 0x1
+
+    :cond_0
+    new-array v1, v0, [Ljava/lang/Class;
+
+    new-array v2, v0, [Ljava/lang/Object;
+
+    const/4 v3, 0x0
+
+    if-eqz p2, :cond_1
+
+    aput-object p2, v1, v3
+
+    aput-object p3, v2, v3
+
+    :cond_1
+    invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p1, v1}, Ljava/lang/Class;->getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+
+    move-result-object v0
+
+    invoke-virtual {v0, p0, v2}, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    if-nez v0, :cond_2
+
+    return v3
+
+    :cond_2
+    check-cast v0, Ljava/lang/Integer;
+
+    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
+
+    move-result v0
+
+    return v0
+.end method
+
+.method private static field(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/reflect/Field;
+    .registers 4
+
+    invoke-virtual {p0, p1}, Ljava/lang/Class;->getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+
+    move-result-object v0
+
+    const/4 v1, 0x1
+
+    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->setAccessible(Z)V
+
+    return-object v0
+.end method
+
+# the handler's message number by that name
+.method private static id(Landroid/os/Handler;Ljava/lang/String;)I
+    .registers 4
+
+    invoke-virtual {p0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v0
+
+    invoke-static {v0, p1}, Lcom/google/android/projection/service/NemUsb;->field(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/reflect/Field;
+
+    move-result-object v0
+
+    const/4 v1, 0x0
+
+    invoke-virtual {v0, v1}, Ljava/lang/reflect/Field;->getInt(Ljava/lang/Object;)I
+
+    move-result v0
+
+    return v0
+.end method
+
+.method private static missing(Ljava/lang/Exception;)V
+    .registers 3
+
+    const-string v0, "AAProjection"
+
+    const-string v1, "NemUsb : not on this build"
+
+    invoke-static {v0, v1, p0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    return-void
+.end method
 C Lcom/google/android/projection/sink/e/a;
 K m(Lcom/google/android/projection/sink/e/a;)V
 M 0c62cac2358a03fd 0 1
@@ -11,8 +523,54 @@ const/4 v1, 0x0
 invoke-direct {p0, v0, v1}, Lcom/google/android/projection/sink/e/a;->a(ZI)V
 :cond_done
 E
+D Lcom/google/android/projection/service/GalReceiverService$ConnectionHandler;
 D Lcom/google/android/projection/service/GalReceiverService;
 D Lcom/google/android/projection/sink/e/a;
+R Landroid/content/Context; getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+R Landroid/content/ContextWrapper; getBaseContext()Landroid/content/Context;
+R Landroid/content/ContextWrapper; getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+R Landroid/hardware/usb/UsbDevice; getInterface(I)Landroid/hardware/usb/UsbInterface;
+R Landroid/hardware/usb/UsbDevice; getInterfaceCount()I
+R Landroid/hardware/usb/UsbDevice; getVendorId()I
+R Landroid/hardware/usb/UsbInterface; getInterfaceClass()I
+R Landroid/hardware/usb/UsbManager; getDeviceList()Ljava/util/HashMap;
+R Landroid/os/Handler; dispatchMessage(Landroid/os/Message;)V
+R Landroid/os/Handler; hasMessages(I)Z
+R Landroid/os/Handler; removeMessages(I)V
+R Landroid/os/Handler; sendEmptyMessageDelayed(IJ)Z
+R Landroid/os/Message; what:I
+R Landroid/util/Log; i(Ljava/lang/String;Ljava/lang/String;)I
+R Landroid/util/Log; w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+R Lcom/google/android/projection/service/GalReceiverService$ConnectionHandler; this$0:Lcom/google/android/projection/service/GalReceiverService;
 R Lcom/google/android/projection/service/GalReceiverService; isGpmBtConnected()Z
+R Lcom/google/android/projection/service/NemUsb; asked(Landroid/content/ContextWrapper;Ljava/lang/String;)V
+R Lcom/google/android/projection/service/NemUsb; back(Landroid/os/Handler;Landroid/content/ContextWrapper;Ljava/lang/String;)V
+R Lcom/google/android/projection/service/NemUsb; call(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/Class;Ljava/lang/Object;)I
+R Lcom/google/android/projection/service/NemUsb; field(Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/reflect/Field;
+R Lcom/google/android/projection/service/NemUsb; handled(Landroid/os/Handler;Landroid/content/ContextWrapper;I)V
+R Lcom/google/android/projection/service/NemUsb; id(Landroid/os/Handler;Ljava/lang/String;)I
+R Lcom/google/android/projection/service/NemUsb; look(Landroid/os/Handler;Landroid/content/ContextWrapper;)V
+R Lcom/google/android/projection/service/NemUsb; missing(Ljava/lang/Exception;)V
+R Lcom/google/android/projection/service/NemUsb; noPhone(Landroid/content/ContextWrapper;)Z
+R Lcom/google/android/projection/service/NemUsb; sNoLook:Z
+R Lcom/google/android/projection/service/NemUsb; sOff:Z
 R Lcom/google/android/projection/sink/e/a; a(ZI)V
 R Lcom/google/android/projection/sink/e/a; mService:Lcom/google/android/projection/service/GalReceiverService;
+R Ljava/lang/Boolean; FALSE:Ljava/lang/Boolean;
+R Ljava/lang/Boolean; TYPE:Ljava/lang/Class;
+R Ljava/lang/Class; getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+R Ljava/lang/Class; getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
+R Ljava/lang/Integer; TYPE:Ljava/lang/Class;
+R Ljava/lang/Integer; intValue()I
+R Ljava/lang/Integer; valueOf(I)Ljava/lang/Integer;
+R Ljava/lang/Object; <init>()V
+R Ljava/lang/Object; getClass()Ljava/lang/Class;
+R Ljava/lang/String; equals(Ljava/lang/Object;)Z
+R Ljava/lang/reflect/Field; get(Ljava/lang/Object;)Ljava/lang/Object;
+R Ljava/lang/reflect/Field; getInt(Ljava/lang/Object;)I
+R Ljava/lang/reflect/Field; setAccessible(Z)V
+R Ljava/lang/reflect/Method; invoke(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;
+R Ljava/util/Collection; iterator()Ljava/util/Iterator;
+R Ljava/util/HashMap; values()Ljava/util/Collection;
+R Ljava/util/Iterator; hasNext()Z
+R Ljava/util/Iterator; next()Ljava/lang/Object;
