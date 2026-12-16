@@ -1162,7 +1162,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmser
 
     return-void
 .end method
-N Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; com/broadcom/bt/service/btcmservice/Wlcp$Usb.smali 58
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; com/broadcom/bt/service/btcmservice/Wlcp$Usb.smali 100
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
 .super Ljava/lang/Object;
 .source "Wlcp.java"
@@ -1171,13 +1171,27 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; com/broadcom/bt/service/btcmser
 .implements Ljava/lang/Runnable;
 
 
-# Runs Wlcp.reoffer() 3 s after a USB iAP2 session ends (Wlcp.usbDone), on the main thread.
+# Runs Wlcp.reoffer() 3 s after a USB iAP2 session ends (Wlcp.usbDone), on the main thread. Skipped when iAP2
+# came back up or the CarPlay link came up again in those 3 s: sppUp() has offered CarPlay itself, and a second
+# offer would restart the new session. When USB drops again within 3 s only the latest one runs.
+
+# static fields
+.field static volatile sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+
+
+# instance fields
+.field final at:J
+
 
 # direct methods
 .method constructor <init>()V
-    .registers 1
+    .registers 3
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sSppAt:J
+
+    iput-wide v0, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->at:J
 
     return-void
 .end method
@@ -1198,6 +1212,8 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; com/broadcom/bt/service/btcmser
 
     invoke-direct {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;-><init>()V
 
+    sput-object v1, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+
     const-wide/16 v2, 0xbb8
 
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
@@ -1211,9 +1227,35 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; com/broadcom/bt/service/btcmser
 
 # virtual methods
 .method public run()V
-    .registers 1
+    .registers 6
 
     :try_start
+    sget-object v0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+
+    if-ne v0, p0, :cond_skip
+
+    sget v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    if-nez v0, :cond_skip
+
+    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sSppAt:J
+
+    iget-wide v2, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->at:J
+
+    cmp-long v4, v0, v2
+
+    if-eqz v4, :cond_go
+
+    :cond_skip
+    const-string v0, "WlcpBridge"
+
+    const-string v1, "USB iAP2 ended: iAP2, the CarPlay link or a newer USB end came since, not offering CarPlay again"
+
+    invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    goto :cond_ret
+
+    :cond_go
     invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->reoffer()V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
@@ -1424,7 +1466,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
 .field private static volatile sSpp:Z
 
-.field private static volatile sSppAt:J
+.field static volatile sSppAt:J
 
 .field private static volatile sKeep:Z
 
@@ -29715,7 +29757,9 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; start()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; svc:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; tries:I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; <init>()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; at:J
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; post()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; <init>()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; aaAddr(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)Ljava/lang/String;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; aaUp(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;)V
