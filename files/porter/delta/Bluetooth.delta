@@ -100,6 +100,9 @@ M d1d742f1053e4fb6 0 1
 H 36 36 34 38 a67ad37ae286809d 2
 iget-object v0, p0, Lcom/broadcom/bt/service/btcmservice/J;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 invoke-static {v0, p0, p2}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onSppConnected(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Lcom/broadcom/bt/service/btcmservice/J;Landroid/bluetooth/BluetoothDevice;)V
+K d(Ljava/lang/String;[B)Z
+M 753dcea03a1a0a94 0 1
+H 25 36 23 38 e69845f714811f46 0
 E
 N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmservice/Wlcp$AaHf.smali 88
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;
@@ -4240,6 +4243,11 @@ H 897 897 895 899 769ee3b56943d0dd 3
 move-result v4
 if-nez v4, 905
 invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->keep(Landroid/bluetooth/BluetoothDevice;)Z
+E
+C Lcom/broadcom/bt/service/btcmservice/p;
+K b(Ljava/lang/String;[B)V
+M a1ef1a2e24e8e2f7 0 1
+H 17 28 15 30 0c1e5c812847dbb3 0
 E
 C Lcom/broadcom/bt/service/btcmservice/t;
 K handleMessage(Landroid/os/Message;)V

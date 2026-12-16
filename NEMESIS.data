@@ -4,13 +4,13 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.14
+package-version=1.0.15
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="USB gadgets no longer block AA; profile switch ends CarPlay"
+changelog="Bluetooth no longer logs a line for every byte sent over SPP"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -45,6 +45,8 @@ postuninstall=scripts/postun.sh
 ;   Accessory, requested the UI every second and closed after 15 s. SAME now also needs DipoService's screen to match.
 ; - Android Auto: a USB stick, keyboard, hub or other gadget no longer blocks the wireless session. Any USB device starts
 ;   the app's wired mode, and it stayed on when the app then found no phone. NemUsb takes it back; a phone on the cable keeps it.
+; - Bluetooth: the SPP send path (J.d, p.b) no longer logs "Valid byte: [B@..." once per byte sent (hmg_nemesis#247). Every byte passes
+;   that range check, so it was ~2 lines per byte with wireless projection on; the check loop stays, the Log.d is gone.
 ; - overrides for CEEV CAN 250818 (feature/epp-ewf).
 ; - Android Auto navigation bridge (native/livepatch/nav_bridge.c, applied by projection.turn-by-turn's recv kind): the trip call
 ;   (onNextTurnDistance, units 0x100) also carries 0x10000 while destinations[0] of the last NavigationState (0x8006) has Google Maps'
