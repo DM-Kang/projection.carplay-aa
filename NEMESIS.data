@@ -4,13 +4,13 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.14
+package-version=1.0.15
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="USB gadgets no longer block AA; profile switch ends CarPlay"
+changelog="Wireless CarPlay starts more reliably after drops, USB and boot"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -45,6 +45,23 @@ postuninstall=scripts/postun.sh
 ;   Accessory, requested the UI every second and closed after 15 s. SAME now also needs DipoService's screen to match.
 ; - Android Auto: a USB stick, keyboard, hub or other gadget no longer blocks the wireless session. Any USB device starts
 ;   the app's wired mode, and it stayed on when the app then found no phone. NemUsb takes it back; a phone on the cable keeps it.
+; - Wireless CarPlay starts that stalled with Bluetooth or Wi-Fi up but no session (in-car sessions, 1.0.15):
+;   - Bluetooth (Wlcp$Spp): for 2 min after the car comes on, a full manual connect or a CarPlay link drop, a CarPlay
+;     phone with handsfree or media but no CarPlay link (SPP) gets the link opened (btcmSppConnect), twice per car-on
+;     or manual connect, never when Wlcp.blocked would refuse it. The reconnect watchdog skips while any phone is
+;     connected, and Wlcp$Prof only covered the reverse case.
+;   - DiPO: the AP-cycle rejoin (e/b$Rejoin) and the 40 s watchdog are armed before nemEnsure in connected(5), so a throw
+;     there no longer drops them, and the AP is cycled a second time 12 s later if there is still no AirPlay.
+;   - DiPO + Bluetooth: a wireless session that ends while iAP2 and the CarPlay link stay up is offered again
+;     (e/b.nemEnded, e/b$Re, com.nemesis.carplay.REOFFER, Wlcp.reoffer): restarts iAP2 3 s later unless a session came
+;     back, twice per link, never after the HU, the AA button, a profile switch or car off ended it, or during USB.
+;   - Bluetooth: 3 s after a USB iAP2 session ends, the same checks as above offer iAP2 on the wireless component again
+;     (Wlcp.usbDone, Wlcp$Usb), and the phone's Bluetooth bytes are not fed to Iap2Service while USB holds it (cleared
+;     when Iap2Service goes away or the car comes on).
+;   - Bluetooth: an iAP2 auth failure restarts iAP2 only while the CarPlay link is up (Wlcp.authRetry), so a dropped
+;     phone no longer leaves a session with no phone and a once-a-second device search running for hours.
+;   - Bluetooth and DiPO write one line per connect step to the events log buffer (tag 1313164544, Wlcp.ev, e/b.nemEv):
+;     adb logcat -b events -d | grep 1313164544. The main buffer turns over in about a minute on these units.
 ; - overrides for CEEV CAN 250818 (feature/epp-ewf).
 ; - Android Auto navigation bridge (native/livepatch/nav_bridge.c, applied by projection.turn-by-turn's recv kind): the trip call
 ;   (onNextTurnDistance, units 0x100) also carries 0x10000 while destinations[0] of the last NavigationState (0x8006) has Google Maps'

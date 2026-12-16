@@ -16,6 +16,16 @@ For cars without the factory Wi-Fi module, the package also accepts a hotspot fr
 projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the owner's hotspot)
 is left alone.
 
+## Wireless CarPlay connect log
+
+Bluetooth and DiPO write one line per wireless CarPlay step (CarPlay link up or down, iAP2 offered, iAP2 up or down,
+waiting for AirPlay, AP cycled, session started or ended, CarPlay offered again) to the events log buffer, which keeps
+a whole drive; the main buffer turns over in about a minute on these units. Read it after a failed start:
+
+```sh
+adb logcat -b events -v time -d | grep 1313164544
+```
+
 ## Tests
 
 `bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
