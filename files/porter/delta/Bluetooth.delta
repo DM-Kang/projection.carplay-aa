@@ -103,6 +103,14 @@ invoke-static {v0, p0, p2}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onSppCon
 K d(Ljava/lang/String;[B)Z
 M 753dcea03a1a0a94 0 1
 H 25 36 23 38 e69845f714811f46 0
+A nemSvc(Lcom/broadcom/bt/service/btcmservice/J;)Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; 7
+.method public static nemSvc(Lcom/broadcom/bt/service/btcmservice/J;)Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+    .registers 2
+
+    iget-object v0, p0, Lcom/broadcom/bt/service/btcmservice/J;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+
+    return-object v0
+.end method
 E
 N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmservice/Wlcp$AaHf.smali 88
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;
@@ -193,7 +201,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp$End; com/broadcom/bt/service/btcmservice/Wlcp$End.smali 55
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$End; com/broadcom/bt/service/btcmservice/Wlcp$End.smali 68
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$End;
 .super Landroid/content/BroadcastReceiver;
 .source "Wlcp.java"
@@ -227,6 +235,19 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$End; com/broadcom/bt/service/btcmser
     return-void
 
     :cond_cp
+    const-string v0, "com.nemesis.carplay.REOFFER"
+
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_end_cp
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->reoffer()V
+
+    return-void
+
+    :cond_end_cp
     const-string v0, "nem_aa"
 
     const/4 v1, 0x0
@@ -621,6 +642,630 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmservice/Wlcp$Spp.smali 522
+.class final Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;
+.super Ljava/lang/Object;
+.source "Wlcp.java"
+
+# interfaces
+.implements Ljava/lang/Runnable;
+
+
+# The CarPlay phone can come back with handsfree or media and no CarPlay link (SPP): the reconnect watchdog skips
+# while any phone is connected, and Wlcp$Prof only covers the reverse. Wireless CarPlay then never starts until
+# Bluetooth is toggled on the phone. For 2 min after the car comes on, a manual connect or a CarPlay link drop,
+# check every 5 s: when the last CarPlay phone has handsfree or media but no CarPlay link on two checks in a row,
+# open the link, twice per car-on or manual connect, and never while Wlcp.blocked would refuse CarPlay for it.
+# A phone can also join the CarPlay hotspot with no Bluetooth at all; wireless CarPlay only starts over Bluetooth,
+# so it waits there for nothing. When no phone is connected and the built-in hotspot is on with a client on it
+# (/proc/net/arp, wlan0) on two checks in a row, start a connect to the CarPlay phone (btcmConnect), 3 accepted
+# attempts per car-on or manual connect.
+# Runs on the main thread only.
+
+# static fields
+.field private static sRun:Z
+
+.field private static sSeen:Z
+
+.field private static sApSeen:Z
+
+.field private static sPages:I
+
+.field private static sTries:I
+
+.field private static sUntil:J
+
+
+# instance fields
+.field private final start:Z
+
+
+# direct methods
+.method constructor <init>(Z)V
+    .registers 2
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput-boolean p1, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->start:Z
+
+    return-void
+.end method
+
+.method private static post(ZJ)V
+    .registers 6
+
+    new-instance v0, Landroid/os/Handler;
+
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+
+    move-result-object v1
+
+    invoke-direct {v0, v1}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+
+    new-instance v1, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;
+
+    invoke-direct {v1, p0}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;-><init>(Z)V
+
+    invoke-virtual {v0, v1, p1, p2}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    return-void
+.end method
+
+.method static kick()V
+    .registers 3
+
+    :try_start
+    const/4 v0, 0x1
+
+    const-wide/16 v1, 0x0
+
+    invoke-static {v0, v1, v2}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->post(ZJ)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
+    return-void
+.end method
+
+# Car on or a full manual connect: a new budget of two tries. A CarPlay link drop only re-arms the window
+# (kick), so a phone that keeps closing the link is not reopened without end.
+.method static fresh()V
+    .registers 1
+
+    const/4 v0, 0x0
+
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sTries:I
+
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sPages:I
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->kick()V
+
+    return-void
+.end method
+
+# The phone sppUp last saw, kept across restarts: after a fresh boot no CarPlay link has come up yet.
+.method static remember(Landroid/content/Context;Ljava/lang/String;)V
+    .registers 5
+
+    if-eqz p0, :cond_ret
+
+    if-eqz p1, :cond_ret
+
+    :try_start
+    const-string v0, "nem_wlcp"
+
+    const/4 v1, 0x0
+
+    invoke-virtual {p0, v0, v1}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object v0
+
+    const-string v1, "cp"
+
+    const/4 v2, 0x0
+
+    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {p1, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v2
+
+    if-nez v2, :cond_ret
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0, v1, p1}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    move-result-object v0
+
+    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
+    return-void
+.end method
+
+# false: stop checking (link up, nothing known, or tried twice)
+.method private static check()Z
+    .registers 7
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->nemJ()Lcom/broadcom/bt/service/btcmservice/J;
+
+    move-result-object v0
+
+    const/4 v6, 0x1
+
+    if-nez v0, :cond_j
+
+    return v6
+
+    :cond_j
+    invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/J;->nemSvc(Lcom/broadcom/bt/service/btcmservice/J;)Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+
+    move-result-object v0
+
+    if-nez v0, :cond_svc
+
+    return v6
+
+    :cond_svc
+    const-string v1, "nem_wlcp"
+
+    const/4 v2, 0x0
+
+    invoke-virtual {v0, v1, v2}, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+
+    move-result-object v1
+
+    const-string v3, "cp"
+
+    const/4 v4, 0x0
+
+    invoke-interface {v1, v3, v4}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    if-nez v1, :cond_addr
+
+    return v2
+
+    :cond_addr
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->dark()Z
+
+    move-result v3
+
+    if-nez v3, :cond_wait
+
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->held(Ljava/lang/String;)Z
+
+    move-result v3
+
+    if-nez v3, :cond_wait
+
+    # a projection session runs: its phone may drop Bluetooth on purpose
+    invoke-virtual {v0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->dK()Z
+
+    move-result v3
+
+    if-nez v3, :cond_wait
+
+    invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmIsSppConnectedDevice(Ljava/lang/String;)Z
+
+    move-result v3
+
+    if-eqz v3, :cond_down
+
+    return v2
+
+    :cond_down
+    invoke-virtual {v0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmIsBusy()Z
+
+    move-result v3
+
+    if-nez v3, :cond_keep
+
+    invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->as(Ljava/lang/String;)Landroid/bluetooth/BluetoothDevice;
+
+    move-result-object v3
+
+    if-eqz v3, :cond_wait
+
+    const/4 v5, 0x2
+
+    invoke-virtual {v0, v3}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->K(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v4
+
+    if-eq v4, v5, :cond_prof
+
+    invoke-virtual {v0, v3}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->L(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v4
+
+    if-eq v4, v5, :cond_prof
+
+    # no Bluetooth at all: only act while a phone is on the CarPlay hotspot and no other phone is connected
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sSeen:Z
+
+    invoke-virtual {v0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmGetCountConnectedDevices()I
+
+    move-result v4
+
+    if-nez v4, :cond_wait
+
+    invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->apClient(Landroid/content/Context;)Z
+
+    move-result v4
+
+    if-eqz v4, :cond_wait
+
+    sget-boolean v4, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sApSeen:Z
+
+    if-nez v4, :cond_page
+
+    sput-boolean v6, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sApSeen:Z
+
+    return v6
+
+    :cond_page
+    invoke-static {v0, v3}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->blocked(Landroid/content/Context;Landroid/bluetooth/BluetoothDevice;)Z
+
+    move-result v4
+
+    if-nez v4, :cond_wait
+
+    sget v4, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sPages:I
+
+    const/4 v5, 0x3
+
+    if-ge v4, v5, :cond_wait
+
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sApSeen:Z
+
+    # counted only when the stack takes it (it refuses while its own connect state is busy)
+    invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmConnect(Ljava/lang/String;)Z
+
+    move-result v5
+
+    if-eqz v5, :cond_keep
+
+    add-int/lit8 v4, v4, 0x1
+
+    sput v4, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sPages:I
+
+    const-string v3, "WlcpBridge"
+
+    const-string v4, "a phone is on the CarPlay Wi-Fi but no phone has Bluetooth: connecting the CarPlay phone"
+
+    invoke-static {v3, v4}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    const-string v3, "bt page"
+
+    invoke-static {v3}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
+    return v6
+
+    :cond_prof
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sApSeen:Z
+
+    sget-boolean v4, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sSeen:Z
+
+    if-nez v4, :cond_seen
+
+    sput-boolean v6, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sSeen:Z
+
+    return v6
+
+    :cond_seen
+    # manual-connect window, ended on the HU, another phone's projection, SPP busy
+    invoke-static {v0, v3}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->blocked(Landroid/content/Context;Landroid/bluetooth/BluetoothDevice;)Z
+
+    move-result v4
+
+    if-nez v4, :cond_wait
+
+    sget v4, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sTries:I
+
+    const/4 v5, 0x2
+
+    if-lt v4, v5, :cond_try
+
+    return v2
+
+    :cond_try
+    add-int/lit8 v4, v4, 0x1
+
+    sput v4, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sTries:I
+
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sSeen:Z
+
+    const-string v3, "WlcpBridge"
+
+    const-string v4, "CarPlay phone has handsfree or media but no CarPlay link: opening it"
+
+    invoke-static {v3, v4}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    const-string v3, "spp open"
+
+    invoke-static {v3}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
+    invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmSppConnect(Ljava/lang/String;)Z
+
+    return v6
+
+    :cond_wait
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sSeen:Z
+
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sApSeen:Z
+
+    :cond_keep
+    return v6
+.end method
+
+
+# The built-in hotspot is on and has a complete ARP entry on wlan0: a client got an address from it. The phone's
+# Wi-Fi address is private, so this cannot tell which phone it is.
+.method private static apClient(Landroid/content/Context;)Z
+    .registers 7
+
+    const/4 v0, 0x0
+
+    const/4 v1, 0x0
+
+    :try_start
+    const-string v2, "wifi"
+
+    invoke-virtual {p0, v2}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v2
+
+    check-cast v2, Landroid/net/wifi/WifiManager;
+
+    if-eqz v2, :cond_done
+
+    invoke-virtual {v2}, Landroid/net/wifi/WifiManager;->isWifiApEnabled()Z
+
+    move-result v2
+
+    if-eqz v2, :cond_done
+
+    new-instance v4, Ljava/io/BufferedReader;
+
+    new-instance v2, Ljava/io/FileReader;
+
+    const-string v3, "/proc/net/arp"
+
+    invoke-direct {v2, v3}, Ljava/io/FileReader;-><init>(Ljava/lang/String;)V
+
+    invoke-direct {v4, v2}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;)V
+
+    move-object v1, v4
+
+    invoke-virtual {v1}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
+
+    :cond_line
+    invoke-virtual {v1}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_done
+
+    const-string v3, " 0x2 "
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
+
+    move-result v4
+
+    if-eqz v4, :cond_line
+
+    const-string v3, " wlan0"
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+
+    move-result v4
+
+    if-eqz v4, :cond_line
+
+    const/4 v0, 0x1
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_err
+
+    :cond_done
+    if-eqz v1, :cond_ret
+
+    :try_start_close
+    invoke-virtual {v1}, Ljava/io/BufferedReader;->close()V
+    :try_end_close
+    .catch Ljava/lang/Throwable; {:try_start_close .. :try_end_close} :cond_ret
+
+    :cond_ret
+    return v0
+
+    :cond_err
+    const/4 v0, 0x0
+
+    goto :cond_done
+.end method
+
+
+# virtual methods
+.method public run()V
+    .registers 6
+
+    :try_start
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v0
+
+    iget-boolean v2, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->start:Z
+
+    if-eqz v2, :cond_tick
+
+    const-wide/32 v2, 0x1d4c0
+
+    add-long/2addr v2, v0
+
+    sput-wide v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sUntil:J
+
+    const/4 v2, 0x0
+
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sSeen:Z
+
+    sget-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sRun:Z
+
+    if-nez v2, :cond_ret
+
+    goto :goto_next
+
+    :cond_tick
+    sget-wide v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sUntil:J
+
+    cmp-long v4, v0, v2
+
+    if-gtz v4, :cond_stop
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->check()Z
+
+    move-result v2
+
+    if-eqz v2, :cond_stop
+
+    :goto_next
+    const/4 v2, 0x1
+
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sRun:Z
+
+    const/4 v2, 0x0
+
+    const-wide/16 v3, 0x1388
+
+    invoke-static {v2, v3, v4}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->post(ZJ)V
+
+    return-void
+
+    :cond_stop
+    const/4 v2, 0x0
+
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sRun:Z
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_err
+
+    :cond_ret
+    return-void
+
+    :cond_err
+    const/4 v2, 0x0
+
+    sput-boolean v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->sRun:Z
+
+    return-void
+.end method
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; com/broadcom/bt/service/btcmservice/Wlcp$Usb.smali 100
+.class final Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+.super Ljava/lang/Object;
+.source "Wlcp.java"
+
+# interfaces
+.implements Ljava/lang/Runnable;
+
+
+# Runs Wlcp.reoffer() 3 s after a USB iAP2 session ends (Wlcp.usbDone), on the main thread. Skipped when iAP2
+# came back up or the CarPlay link came up again in those 3 s: sppUp() has offered CarPlay itself, and a second
+# offer would restart the new session. When USB drops again within 3 s only the latest one runs.
+
+# static fields
+.field static volatile sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+
+
+# instance fields
+.field final at:J
+
+
+# direct methods
+.method constructor <init>()V
+    .registers 3
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sSppAt:J
+
+    iput-wide v0, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->at:J
+
+    return-void
+.end method
+
+.method static post()V
+    .registers 4
+
+    :try_start
+    new-instance v0, Landroid/os/Handler;
+
+    invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
+
+    move-result-object v1
+
+    invoke-direct {v0, v1}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
+
+    new-instance v1, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+
+    invoke-direct {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;-><init>()V
+
+    sput-object v1, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+
+    const-wide/16 v2, 0xbb8
+
+    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
+    return-void
+.end method
+
+
+# virtual methods
+.method public run()V
+    .registers 6
+
+    :try_start
+    sget-object v0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
+
+    if-ne v0, p0, :cond_skip
+
+    sget v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    if-nez v0, :cond_skip
+
+    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sSppAt:J
+
+    iget-wide v2, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->at:J
+
+    cmp-long v4, v0, v2
+
+    if-eqz v4, :cond_go
+
+    :cond_skip
+    const-string v0, "WlcpBridge"
+
+    const-string v1, "USB iAP2 ended: iAP2, the CarPlay link or a newer USB end came since, not offering CarPlay again"
+
+    invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    goto :cond_ret
+
+    :cond_go
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->reoffer()V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
+    return-void
+.end method
 N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmservice/Wlcp$Take.smali 145
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$Take;
 .super Ljava/lang/Object;
@@ -767,7 +1412,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3460
+N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3756
 .class public final Lcom/broadcom/bt/service/btcmservice/Wlcp;
 .super Lcom/tcc/iap2/IIap2Listener$Stub;
 .source "Wlcp.java"
@@ -814,11 +1459,17 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 # iAP2 auth already retried on this SPP link; sppUp clears it.
 .field static volatile sAuthTry:Z
 
+# CarPlay offered again on this SPP link after a wireless session ended (at most 2); sppUp clears it.
+.field static volatile sReoffer:I
+
+# The iAP2 component Iap2Service last reported connected (0 = none, 1 = USB, 5 = wireless).
+.field static volatile sComp:I
+
 .field private static volatile sHold:Z
 
 .field private static volatile sSpp:Z
 
-.field private static volatile sSppAt:J
+.field static volatile sSppAt:J
 
 .field private static volatile sKeep:Z
 
@@ -1638,6 +2289,17 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 .method private declared-synchronized onFeed(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Lcom/broadcom/bt/service/btcmservice/J;Landroid/bluetooth/BluetoothDevice;[BI)V
     .registers 8
 
+    # A USB iAP2 session holds Iap2Service: the phone's Bluetooth bytes belong to no session, and fed in they
+    # land in the USB link's transport.
+    sget v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    const/4 v1, 0x1
+
+    if-ne v0, v1, :cond_nem_feed
+
+    return-void
+
+    :cond_nem_feed
     monitor-enter p0
 
     .line 188
@@ -1953,6 +2615,12 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     iput-object v1, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mCpAddr:Ljava/lang/String;
 
+    invoke-static {p1, v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->remember(Landroid/content/Context;Ljava/lang/String;)V
+
+    const-string v2, "spp up"
+
+    invoke-static {v2}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
     const/4 v1, 0x1
 
     sput-boolean v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sSpp:Z
@@ -1966,6 +2634,8 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     const/4 v1, 0x0
 
     sput-boolean v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sAuthTry:Z
+
+    sput v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sReoffer:I
 
     .line 132
     const-string p1, "WlcpBridge"
@@ -2123,6 +2793,10 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     :cond_2b
     invoke-virtual {v2, v4}, Landroid/content/Context;->sendBroadcast(Landroid/content/Intent;)V
 
+    const-string v5, "iap2 offer"
+
+    invoke-static {v5}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
     .line 296
     new-instance v2, Ljava/lang/StringBuilder;
 
@@ -2162,14 +2836,43 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
 # virtual methods
 .method public connected(ILjava/lang/String;)V
-    .registers 3
+    .registers 5
+
+    sput p1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    const-string v1, "iap2 up "
+
+    invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v0, p1}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
 
     return-void
 .end method
 
 .method public disconnected(I)V
-    .registers 4
+    .registers 5
 
+    move v2, p1
+
+    sget v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    if-ne v0, v2, :cond_nem_other
+
+    const/4 v0, 0x0
+
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    :cond_nem_other
     const/4 v0, 0x1
 
     .line 338
@@ -2230,6 +2933,52 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     invoke-static {v0, p1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
 
+    new-instance v0, Ljava/lang/StringBuilder;
+
+    const-string v1, "iap2 down "
+
+    invoke-direct {v0, v1}, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+
+    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    move-result-object v0
+
+    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
+    const/4 v0, 0x1
+
+    if-ne v2, v0, :cond_nem_ret
+
+    invoke-direct {p0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->usbDone()V
+
+    :cond_nem_ret
+    return-void
+.end method
+
+# A USB iAP2 session ended. Iap2Service does not go back to the wireless component by itself, so a CarPlay phone
+# whose Bluetooth link stayed up sat on the hotspot with no session (in-car session: 2 min 42 s). 3 s later, after
+# an end on the HU has set its hold, reoffer() decides with its usual checks (car off, profile switch, AA button,
+# held, link up, twice per link).
+.method private usbDone()V
+    .registers 3
+
+    sget-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sSpp:Z
+
+    if-eqz v0, :cond_ret
+
+    const-string v0, "WlcpBridge"
+
+    const-string v1, "USB iAP2 ended: offering wireless CarPlay in 3 s if its link is up"
+
+    invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;->post()V
+
+    :cond_ret
     return-void
 .end method
 
@@ -2507,6 +3256,8 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     .line 278
     :try_start_2
     iput-object p1, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mSvc:Lcom/tcc/iap2/IIap2Service;
+
+    sput p1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
 
     .line 279
     const-string p1, "WlcpBridge"
@@ -2921,6 +3672,10 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     sput-object v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sOff:Ljava/lang/String;
 
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->fresh()V
+
     return-void
 .end method
 
@@ -3084,9 +3839,14 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->release()V
 
-    if-eqz p2, :cond_full
+    if-eqz p2, :cond_nem_spp
 
     invoke-static {p1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->manual(Ljava/lang/String;)V
+
+    goto :cond_full
+
+    :cond_nem_spp
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->fresh()V
 
     :cond_full
     invoke-static {p0, p1, p2}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->takeover(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;I)Z
@@ -3205,6 +3965,10 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     invoke-virtual {v1, v2}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
 
+    const-string v2, "com.nemesis.carplay.REOFFER"
+
+    invoke-virtual {v1, v2}, Landroid/content/IntentFilter;->addAction(Ljava/lang/String;)V
+
     new-instance v2, Lcom/broadcom/bt/service/btcmservice/Wlcp$End;
 
     invoke-direct {v2}, Lcom/broadcom/bt/service/btcmservice/Wlcp$End;-><init>()V
@@ -3247,6 +4011,23 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     if-eqz v1, :cond_ret
 
+    # With the CarPlay link down the restart has no phone: DiPO started a session for nobody and Iap2Service
+    # looked for a device once a second for hours (in-car session: 9,418 times, 10:56 to 13:33).
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->cpSpp(Ljava/lang/String;)Z
+
+    move-result v1
+
+    if-nez v1, :cond_link
+
+    const-string v1, "WlcpBridge"
+
+    const-string v2, "iap2 auth failed with no CarPlay link: not restarting iap2"
+
+    invoke-static {v1, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    return-void
+
+    :cond_link
     const-string v1, "WlcpBridge"
 
     const-string v2, "iap2 auth failed: restarting iap2 once"
@@ -3591,7 +4372,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     return v0
 .end method
 
-.method private static blocked(Landroid/content/Context;Landroid/bluetooth/BluetoothDevice;)Z
+.method static blocked(Landroid/content/Context;Landroid/bluetooth/BluetoothDevice;)Z
     .registers 10
 
     const/4 v0, 0x0
@@ -4148,6 +4929,12 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     if-eqz v3, :cond_ret
 
+    const-string v3, "spp down"
+
+    invoke-static {v3}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->kick()V
+
     # Wireless CarPlay drops the phone's Bluetooth once the session runs over Wi-Fi.
     # DiPO ends only a session that never started.
     new-instance v3, Landroid/content/Intent;
@@ -4157,6 +4944,160 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     invoke-direct {v3, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
 
     invoke-virtual {v2, v3}, Landroid/content/Context;->sendBroadcast(Landroid/content/Intent;)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
+    return-void
+.end method
+
+# The HU ended CarPlay on this phone (its button brings it back) or holds it after a HU disconnect.
+.method static held(Ljava/lang/String;)Z
+    .registers 3
+
+    sget-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sHold:Z
+
+    if-nez v0, :cond_yes
+
+    sget-object v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sOff:Ljava/lang/String;
+
+    if-eqz v0, :cond_no
+
+    if-eqz p0, :cond_no
+
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_no
+
+    :cond_yes
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_no
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
+# DiPO: a wireless session ended and none came back within 3 s. With iAP2 and the CarPlay link still up nothing
+# offers CarPlay again (in-car session: 6 min 32 s with Bluetooth up and no session), so restart iAP2 once more:
+# the phone gets the Wi-Fi details again. Not after the HU, the AA button, a profile switch or car off ended it,
+# not during USB, and twice per link at most.
+.method static reoffer()V
+    .registers 6
+
+    sget-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sCarOff:Z
+
+    if-nez v0, :cond_ret
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->switching()Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    sget v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    const/4 v1, 0x1
+
+    if-eq v0, v1, :cond_ret
+
+    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sAaAt:J
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v4, v0, v2
+
+    if-eqz v4, :cond_aa
+
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v2
+
+    sub-long/2addr v2, v0
+
+    const-wide/32 v0, 0xea60
+
+    cmp-long v4, v2, v0
+
+    if-gez v4, :cond_aa
+
+    goto :cond_ret
+
+    :cond_aa
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->inst()Lcom/broadcom/bt/service/btcmservice/Wlcp;
+
+    move-result-object v0
+
+    iget-object v1, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mCpAddr:Ljava/lang/String;
+
+    if-eqz v1, :cond_ret
+
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->held(Ljava/lang/String;)Z
+
+    move-result v2
+
+    if-nez v2, :cond_ret
+
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->cpSpp(Ljava/lang/String;)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_ret
+
+    sget v2, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sReoffer:I
+
+    const/4 v3, 0x2
+
+    if-lt v2, v3, :cond_go
+
+    const-string v0, "WlcpBridge"
+
+    const-string v1, "wireless session ended: CarPlay already offered again twice on this link"
+
+    invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    goto :cond_ret
+
+    :cond_go
+    add-int/lit8 v2, v2, 0x1
+
+    sput v2, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sReoffer:I
+
+    const-string v1, "WlcpBridge"
+
+    const-string v2, "wireless session ended with the CarPlay link up: offering CarPlay again"
+
+    invoke-static {v1, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    const-string v1, "reoffer"
+
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
+    invoke-direct {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->triggerComp5()V
+
+    :cond_ret
+    return-void
+.end method
+
+# One line in the events log buffer (logcat -b events, tag 1313164544). The main buffer turns over in about a
+# minute on this unit; the events buffer keeps a whole drive, so a failed start can be read after the fact.
+.method static ev(Ljava/lang/String;)V
+    .registers 3
+
+    :try_start
+    const-string v0, "bt "
+
+    invoke-virtual {v0, p0}, Ljava/lang/String;->concat(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const v0, 0x4e454d00
+
+    invoke-static {v0, v1}, Landroid/util/EventLog;->writeEvent(ILjava/lang/String;)I
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
 
@@ -28684,6 +29625,7 @@ R Landroid/bluetooth/BluetoothAdapter; getDefaultAdapter()Landroid/bluetooth/Blu
 R Landroid/bluetooth/BluetoothDevice; getAddress()Ljava/lang/String;
 R Landroid/content/BroadcastReceiver; <init>()V
 R Landroid/content/Context; bindService(Landroid/content/Intent;Landroid/content/ServiceConnection;I)Z
+R Landroid/content/Context; getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
 R Landroid/content/Context; getSystemService(Ljava/lang/String;)Ljava/lang/Object;
 R Landroid/content/Context; registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
 R Landroid/content/Context; sendBroadcast(Landroid/content/Intent;)V
@@ -28697,6 +29639,11 @@ R Landroid/content/Intent; putExtra(Ljava/lang/String;Ljava/lang/String;)Landroi
 R Landroid/content/Intent; setClassName(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;
 R Landroid/content/IntentFilter; <init>(Ljava/lang/String;)V
 R Landroid/content/IntentFilter; addAction(Ljava/lang/String;)V
+R Landroid/content/SharedPreferences$Editor; apply()V
+R Landroid/content/SharedPreferences$Editor; putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+R Landroid/content/SharedPreferences; edit()Landroid/content/SharedPreferences$Editor;
+R Landroid/content/SharedPreferences; getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+R Landroid/net/wifi/WifiManager; isWifiApEnabled()Z
 R Landroid/os/Binder; <init>()V
 R Landroid/os/Binder; attachInterface(Landroid/os/IInterface;Ljava/lang/String;)V
 R Landroid/os/Binder; onTransact(ILandroid/os/Parcel;Landroid/os/Parcel;I)Z
@@ -28740,6 +29687,7 @@ R Landroid/phoneprojection/PPManager; getCPConnectedBTAddress()Ljava/lang/String
 R Landroid/phoneprojection/PPManager; sendDisconnectPPFromBT(Ljava/lang/String;Ljava/lang/String;)V
 R Landroid/util/EventLog$Event; getData()Ljava/lang/Object;
 R Landroid/util/EventLog; readEvents([ILjava/util/Collection;)V
+R Landroid/util/EventLog; writeEvent(ILjava/lang/String;)I
 R Landroid/util/Log; d(Ljava/lang/String;Ljava/lang/String;)I
 R Landroid/util/Log; e(Ljava/lang/String;Ljava/lang/String;)I
 R Landroid/util/Log; i(Ljava/lang/String;Ljava/lang/String;)I
@@ -28763,6 +29711,7 @@ R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; btcmOnlyA2dpConnect(
 R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; btcmOnlyA2dpDisconnect(Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; btcmOnlyHfpConnect(Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; btcmOnlyHfpDisconnect(Ljava/lang/String;)Z
+R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; btcmSppConnect(Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; dK()Z
 R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; getApplicationContext()Landroid/content/Context;
 R Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService; h(ILandroid/bluetooth/BluetoothDevice;)Z
@@ -28774,6 +29723,7 @@ R Lcom/broadcom/bt/service/btcmservice/J; aL(Ljava/lang/String;)I
 R Lcom/broadcom/bt/service/btcmservice/J; an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 R Lcom/broadcom/bt/service/btcmservice/J; d(Ljava/lang/String;[B)Z
 R Lcom/broadcom/bt/service/btcmservice/J; eQ()V
+R Lcom/broadcom/bt/service/btcmservice/J; nemSvc(Lcom/broadcom/bt/service/btcmservice/J;)Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; <init>(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; addr:Ljava/lang/String;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; start()V
@@ -28791,6 +29741,20 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; <init>(Lcom/broadcom/bt/servic
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; addr:Ljava/lang/String;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; start()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; svc:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; <init>(Z)V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; apClient(Landroid/content/Context;)Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; check()Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; fresh()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; kick()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; post(ZJ)V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; remember(Landroid/content/Context;Ljava/lang/String;)V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; sApSeen:Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; sPages:I
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; sRun:Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; sSeen:Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; sTries:I
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; sUntil:J
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; start:Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; <init>(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;I)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; addr:Ljava/lang/String;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; cp:Ljava/lang/String;
@@ -28800,6 +29764,10 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; kind:I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; start()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; svc:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; tries:I
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; <init>()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; at:J
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; post()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; <init>()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; aaAddr(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)Ljava/lang/String;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; aaUp(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;)V
@@ -28824,11 +29792,13 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; dropOne(Landroid/phoneprojection/PP
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; dropProjection(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; endDipo(Landroid/content/Context;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; enqueue([BI)V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; ev(Ljava/lang/String;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; extractTransportBytes(Lcom/tcc/iap2/Iap2NotiMsg;)[B
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; feed(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Lcom/broadcom/bt/service/btcmservice/J;Landroid/bluetooth/BluetoothDevice;[BI)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; findBlob(Lcom/tcc/iap2/Iap2NotiMsg$Iap2ObjGroup;I)[B
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; flush(Lcom/tcc/iap2/IIap2Service;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; getProp(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; held(Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; hold(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; inst()Lcom/broadcom/bt/service/btcmservice/Wlcp;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; keep(Landroid/bluetooth/BluetoothDevice;)Z
@@ -28868,9 +29838,11 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; readDone(Lcom/tcc/iap2/IIap2Service
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; recent(Ljava/lang/String;)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; regEnd()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; release()V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; reoffer()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sAaAt:J
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sAuthTry:Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sCarOff:Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; sComp:I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sHold:Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sInstance:Lcom/broadcom/bt/service/btcmservice/Wlcp;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sKeep:Z
@@ -28879,6 +29851,7 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; sManUntil:J
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sMediaGen:I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sOff:Ljava/lang/String;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sProfAt:J
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; sReoffer:I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sSpp:Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sSppAt:J
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; sUp:Ljava/util/HashMap;
@@ -28889,6 +29862,7 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; switching()Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; takeover(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;I)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; triggerComp5()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; upAt(Landroid/bluetooth/BluetoothDevice;)V
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; usbDone()V
 R Lcom/broadcom/bt/service/btcmservice/t; aM:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 R Lcom/broadcom/bt/service/btcmservice/t; sendEmptyMessageDelayed(IJ)Z
 R Lcom/tcc/iap2/IIap2EaNativeListener$Stub$Proxy; <init>(Landroid/os/IBinder;)V
@@ -29162,6 +30136,10 @@ R Lcom/tcc/iap2/Iap2VehicleStatusMsg; mItemId:[I
 R Lcom/tcc/iap2/Iap2VehicleStatusMsg; mItemValue:[I
 R Lcom/tcc/iap2/Iap2VehicleStatusMsg; readFromParcel(Landroid/os/Parcel;)V
 R Lcom/tcc/iap2/Iap2VehicleStatusMsg; writeToParcel(Landroid/os/Parcel;I)V
+R Ljava/io/BufferedReader; <init>(Ljava/io/Reader;)V
+R Ljava/io/BufferedReader; close()V
+R Ljava/io/BufferedReader; readLine()Ljava/lang/String;
+R Ljava/io/FileReader; <init>(Ljava/lang/String;)V
 R Ljava/lang/Class; forName(Ljava/lang/String;)Ljava/lang/Class;
 R Ljava/lang/Class; getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
 R Ljava/lang/Integer; intValue()I
@@ -29169,6 +30147,9 @@ R Ljava/lang/Long; longValue()J
 R Ljava/lang/Long; valueOf(J)Ljava/lang/Long;
 R Ljava/lang/Object; <init>()V
 R Ljava/lang/Object; toString()Ljava/lang/String;
+R Ljava/lang/String; concat(Ljava/lang/String;)Ljava/lang/String;
+R Ljava/lang/String; contains(Ljava/lang/CharSequence;)Z
+R Ljava/lang/String; endsWith(Ljava/lang/String;)Z
 R Ljava/lang/String; equals(Ljava/lang/Object;)Z
 R Ljava/lang/String; isEmpty()Z
 R Ljava/lang/String; length()I
