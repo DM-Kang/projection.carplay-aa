@@ -18,9 +18,10 @@ is left alone.
 
 ## Wireless CarPlay connect log
 
-Bluetooth and DiPO write one line per wireless CarPlay step (CarPlay link up or down, iAP2 offered, iAP2 up or down,
-waiting for AirPlay, AP cycled, session started or ended, CarPlay offered again) to the events log buffer, which keeps
-a whole drive; the main buffer turns over in about a minute on these units. Read it after a failed start:
+Bluetooth and DiPO write one line per wireless CarPlay step (CarPlay link up or down, CarPlay link or Bluetooth
+connect started, iAP2 offered, iAP2 up or down, waiting for AirPlay, AP cycled, session started or ended, CarPlay
+offered again) to the events log buffer, which keeps a whole drive; the main buffer turns over in about a minute on
+these units. Read it after a failed start:
 
 ```sh
 adb logcat -b events -v time -d | grep 1313164544
