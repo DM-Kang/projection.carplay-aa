@@ -51,6 +51,12 @@ reset
 mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
 run
 check "Auto: the built-in module wins when wlan0 exists" '[ ! -e "$W/app.log" ]'
+# the check every 10 s on such a car, with nothing cached: no rm (nor any other program)
+mkdir -p "$W/rmlog"
+printf '#!/bin/sh\necho "$*" >> %s/rm.log\nexec %s "$@"\n' "$W" "$(command -v rm)" > "$W/rmlog/rm"
+chmod +x "$W/rmlog/rm"
+PATH=$W/rmlog:$PATH run
+check "Auto, built-in module, nothing cached: no rm" '[ ! -e "$W/rm.log" ]'
 
 reset
 mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
