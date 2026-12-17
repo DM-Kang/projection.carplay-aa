@@ -27,9 +27,24 @@ these units. Read it after a failed start:
 adb logcat -b events -v time -d | grep 1313164544
 ```
 
+## Custom Scaling
+
+On a wide screen the car tells the iPhone the picture is 0.67 of the panel's width, which is the
+1280-wide stream on a 1920-wide panel. Custom Scaling changes that in steps of 10%, from 70% to 130%.
+100% keeps 0.67. A larger percent reports a smaller width, so the picture draws larger. DiPO reads it
+when it starts, for a wired session and a wireless one. The width method is not the wireless branch.
+
+Android Auto uses the same stops. The wide offer is 1920×720 at 240 dpi. 100% leaves that density
+alone, and a larger percent raises it. `HKMC_GPM` reads it when it offers a video size, for both transports.
+
+Enhanced Phone Projection 4.1.1 shows one Custom Scaling row. Global stores `scale_mode=0` and
+`scale_global`. Otherwise each phone keeps `aa_scale` and `carplay_scale`. The index is 0..6 for 70%..130%.
+
 ## Tests
 
 `bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
+`bash native/tests/scale_test.sh` checks the CarPlay width steps against the stock 0.67, including the packed smali.
+`bash native/tests/aa_test.sh` checks the Android Auto density steps against 240 dpi, including the packed smali.
 
 ## Building
 

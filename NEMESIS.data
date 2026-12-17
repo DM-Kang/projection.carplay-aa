@@ -4,13 +4,14 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.16
+package-version=1.0.17
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
+- Custom Scaling in Enhanced Phone Projection, 70% to 130% in steps of 10, for both phones or for each
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="Bluetooth no longer logs a line for every byte sent over SPP"
+changelog="Custom Scaling: 70% to 130% in steps of 10, one size for both phones or a size for each"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -38,6 +39,12 @@ postuninstall=scripts/postun.sh
 ; - DiPO: split screen streams CarPlay 1280 wide on wireless too (e/a/i.mU dropped its isSupportWirelessCarPlay
 ;   gate). The feature comes from wireless.projection on these wired-only units; the wireless branch kept 1920 while
 ;   the view and the declared physical width were split-sized, so touches were off.
+; - DiPO: wide-screen physical width (e/a/i.nb) was multiplied by (double) 0.67f, the 1280-of-1920
+;   picture. Custom Scaling replaces that constant. 100% keeps 0.67. 70% to 130% in steps of 10 scale
+;   it (epp/CarPlayScale). nb() is not the wireless branch (that was mU). Wired and wireless both read
+;   it once, when DiPO starts.
+; - GPM: AaScale multiplies the wide video offer's density by the same percent when a video size is
+;   offered (epp/AaScale). 100% leaves it alone. Wired and wireless Android Auto both use that offer.
 ; - Audio (livepatch audio kind): the media list (PCM 44.1 kHz stereo) also offers PCM 48 kHz stereo on every transport,
 ;   so wired 48 kHz music is not resampled (#149). bin/livepatch: e0fc0b7 sources plus this change, NDK r21e.
 ; - DiPO: onModeChanged (e/m) skipped a mode equal to its last one even when DipoService still held another screen (a new
