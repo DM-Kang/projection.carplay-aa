@@ -10,7 +10,7 @@ detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="Android Auto's picture comes back after the backup camera. The screen was staying blank while sound kept playing."
+changelog="Android Auto picture returns after the backup camera"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
