@@ -540,7 +540,7 @@ A onWindowFocusChanged(Z)V 14
     return-void
 .end method
 E
-N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/sink/ui/NemCam.smali 193
+N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/sink/ui/NemCam.smali 229
 .class public final Lcom/google/android/projection/sink/ui/NemCam;
 .super Ljava/lang/Object;
 .implements Landroid/view/SurfaceHolder$Callback;
@@ -549,12 +549,13 @@ N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/s
 # After the backup camera, Android Auto is told it has the screen and then the
 # video view is resized. The resize destroys the surface and no new one arrives,
 # so the picture stays blank while the sound keeps playing.
+# The view is held weakly so closing Android Auto can release its screen.
 
 
 # static fields
 .field private static sBusy:Z
 
-.field private static sView:Landroid/view/SurfaceView;
+.field private static sView:Ljava/lang/ref/WeakReference;
 
 .field private static final sCb:Lcom/google/android/projection/sink/ui/NemCam;
 
@@ -587,13 +588,24 @@ N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/s
 
     if-eqz p0, :cond_ret
 
-    sget-object v0, Lcom/google/android/projection/sink/ui/NemCam;->sView:Landroid/view/SurfaceView;
+    sget-object v0, Lcom/google/android/projection/sink/ui/NemCam;->sView:Ljava/lang/ref/WeakReference;
 
-    if-eq v0, p0, :cond_check
+    const/4 v3, 0x0
 
-    if-eqz v0, :cond_add
+    if-eqz v0, :cond_old
 
-    invoke-virtual {v0}, Landroid/view/SurfaceView;->getHolder()Landroid/view/SurfaceHolder;
+    invoke-virtual {v0}, Ljava/lang/ref/WeakReference;->get()Ljava/lang/Object;
+
+    move-result-object v3
+
+    check-cast v3, Landroid/view/SurfaceView;
+
+    :cond_old
+    if-eq v3, p0, :cond_check
+
+    if-eqz v3, :cond_add
+
+    invoke-virtual {v3}, Landroid/view/SurfaceView;->getHolder()Landroid/view/SurfaceHolder;
 
     move-result-object v1
 
@@ -602,7 +614,11 @@ N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/s
     invoke-interface {v1, v2}, Landroid/view/SurfaceHolder;->removeCallback(Landroid/view/SurfaceHolder$Callback;)V
 
     :cond_add
-    sput-object p0, Lcom/google/android/projection/sink/ui/NemCam;->sView:Landroid/view/SurfaceView;
+    new-instance v0, Ljava/lang/ref/WeakReference;
+
+    invoke-direct {v0, p0}, Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;)V
+
+    sput-object v0, Lcom/google/android/projection/sink/ui/NemCam;->sView:Ljava/lang/ref/WeakReference;
 
     invoke-virtual {p0}, Landroid/view/SurfaceView;->getHolder()Landroid/view/SurfaceHolder;
 
@@ -652,7 +668,18 @@ N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/s
 .method public run()V
     .registers 4
 
-    sget-object v2, Lcom/google/android/projection/sink/ui/NemCam;->sView:Landroid/view/SurfaceView;
+    sget-object v0, Lcom/google/android/projection/sink/ui/NemCam;->sView:Ljava/lang/ref/WeakReference;
+
+    if-nez v0, :cond_gone
+
+    return-void
+
+    :cond_gone
+    invoke-virtual {v0}, Ljava/lang/ref/WeakReference;->get()Ljava/lang/Object;
+
+    move-result-object v2
+
+    check-cast v2, Landroid/view/SurfaceView;
 
     if-eqz v2, :cond_ret
 
@@ -728,10 +755,19 @@ N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/s
 .method public surfaceDestroyed(Landroid/view/SurfaceHolder;)V
     .registers 3
 
-    sget-object v0, Lcom/google/android/projection/sink/ui/NemCam;->sView:Landroid/view/SurfaceView;
+    sget-object v0, Lcom/google/android/projection/sink/ui/NemCam;->sView:Ljava/lang/ref/WeakReference;
+
+    if-eqz v0, :cond_done
+
+    invoke-virtual {v0}, Ljava/lang/ref/WeakReference;->get()Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/view/SurfaceView;
 
     invoke-static {v0}, Lcom/google/android/projection/sink/ui/NemCam;->heal(Landroid/view/SurfaceView;)V
 
+    :cond_done
     return-void
 .end method
 D Lcom/google/android/projection/service/GalReceiverService$ConnectionHandler;
@@ -787,7 +823,7 @@ R Lcom/google/android/projection/sink/ui/NemCam; heal(Landroid/view/SurfaceView;
 R Lcom/google/android/projection/sink/ui/NemCam; run()V
 R Lcom/google/android/projection/sink/ui/NemCam; sBusy:Z
 R Lcom/google/android/projection/sink/ui/NemCam; sCb:Lcom/google/android/projection/sink/ui/NemCam;
-R Lcom/google/android/projection/sink/ui/NemCam; sView:Landroid/view/SurfaceView;
+R Lcom/google/android/projection/sink/ui/NemCam; sView:Ljava/lang/ref/WeakReference;
 R Ljava/lang/Boolean; FALSE:Ljava/lang/Boolean;
 R Ljava/lang/Boolean; TYPE:Ljava/lang/Class;
 R Ljava/lang/Class; getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field;
@@ -798,6 +834,8 @@ R Ljava/lang/Integer; valueOf(I)Ljava/lang/Integer;
 R Ljava/lang/Object; <init>()V
 R Ljava/lang/Object; getClass()Ljava/lang/Class;
 R Ljava/lang/String; equals(Ljava/lang/Object;)Z
+R Ljava/lang/ref/WeakReference; <init>(Ljava/lang/Object;)V
+R Ljava/lang/ref/WeakReference; get()Ljava/lang/Object;
 R Ljava/lang/reflect/Field; get(Ljava/lang/Object;)Ljava/lang/Object;
 R Ljava/lang/reflect/Field; getInt(Ljava/lang/Object;)I
 R Ljava/lang/reflect/Field; setAccessible(Z)V
