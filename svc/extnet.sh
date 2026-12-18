@@ -108,15 +108,20 @@ write_marker() {
     return 1
 }
 
-external_failed() { # Explicit External keeps the last applied credentials; other modes use the native path.
+external_failed() { # Explicit External avoids native restore; other modes keep the native path.
     [ "$M" = 2 ] || { leave_external; return 0; }
-    rm -f "$ST/ext-ap.conf" "$ST/ext-ap.conf.tmp" "$ST/softap.md5" "$ST/projection_net.tmp"
-    mkdir -p "$ST" || { say1 "cannot write projection network state"; return 0; }
+    if [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/ext-ap.conf.tmp" ] || \
+            [ -e "$ST/softap.md5" ] || [ -e "$ST/projection_net.tmp" ]; then
+        rm -f "$ST/ext-ap.conf" "$ST/ext-ap.conf.tmp" "$ST/softap.md5" "$ST/projection_net.tmp"
+    fi
+    if [ ! -d "$ST" ]; then
+        mkdir -p "$ST" || { say1 "cannot write projection network state"; return 0; }
+    fi
     write_marker "external-unavailable $1"
 }
 
 once() {
-    local i f ssid psk cur new out
+    local i f ssid psk cur new out hash
     mode
     iface "$M" || { external_failed adapter; return 0; }
     i=$I

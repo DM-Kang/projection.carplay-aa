@@ -19,7 +19,7 @@ mkdir -p "$EXTNET_ROOT/data/nemesis/epp/state" \
     "$EXTNET_ROOT/data/nemesis/apps/usbwifi.hotspot/config" \
     "$EXTNET_IFDIR"
 
-printf '#!/bin/sh\necho "$3 $4" >> %s/app.log\n[ "$3" = extsync ] && [ ! -e %s/root/data/nemesis/epp/state/projection_net ] && { echo "marker missing"; exit 1; }\n[ -n "$FAKE_FAIL" ] && { echo "boom"; exit 1; }\necho "projection network set"\nexit 0\n' "$W" "$W" > "$APP_PROCESS"
+printf '#!/bin/sh\necho "$3 $4" >> %s/app.log\n[ "$3" = extsync ] && ! grep -Eq "^external [^ ]+ " "%s/root/data/nemesis/epp/state/projection_net" && { echo "active marker missing"; exit 1; }\n[ -n "$FAKE_FAIL" ] && { echo "boom"; exit 1; }\necho "projection network set"\nexit 0\n' "$W" "$W" > "$APP_PROCESS"
 chmod +x "$APP_PROCESS"
 : > "$EXTNET_EWF"
 
@@ -53,10 +53,11 @@ run
 check "Auto: the built-in module wins when wlan0 exists" '[ ! -e "$W/app.log" ]'
 # the check every 10 s on such a car, with nothing cached: no rm (nor any other program)
 mkdir -p "$W/rmlog"
-printf '#!/bin/sh\necho "$*" >> %s/rm.log\nexec %s "$@"\n' "$W" "$(command -v rm)" > "$W/rmlog/rm"
-chmod +x "$W/rmlog/rm"
+printf '#!/bin/sh\necho "$*" >> %s/rm.log\nexec %s "$@"\n' "$W" "$(/bin/sh -c 'command -v rm')" > "$W/rmlog/rm"
+printf '#!/bin/sh\necho "$*" >> %s/mkdir.log\nexec %s "$@"\n' "$W" "$(/bin/sh -c 'command -v mkdir')" > "$W/rmlog/mkdir"
+chmod +x "$W/rmlog/rm" "$W/rmlog/mkdir"
 PATH=$W/rmlog:$PATH run
-check "Auto, built-in module, nothing cached: no rm" '[ ! -e "$W/rm.log" ]'
+check "Auto, built-in module, nothing cached: no rm or mkdir" '[ ! -e "$W/rm.log" ] && [ ! -e "$W/mkdir.log" ]'
 
 reset
 mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
@@ -87,12 +88,32 @@ check "External selected, no rtwlan0: no sync or native restore" '[ ! -e "$W/app
 check "External selected, no rtwlan0: adapter failure is retained" '[ "$(cat "$STATE/projection_net")" = "external-unavailable adapter" ]'
 check "External selected, no rtwlan0: stale cache is cleared" '[ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/ext-ap.conf.tmp" ] && [ ! -e "$STATE/softap.md5" ]'
 inode=$(stat -c %i "$STATE/projection_net")
-run
+PATH=$W/rmlog:$PATH run
 check "External repeated failure does not rewrite an unchanged marker" '[ "$(stat -c %i "$STATE/projection_net")" = "$inode" ]'
+check "External repeated failure spawns no rm or mkdir" '[ ! -e "$W/rm.log" ] && [ ! -e "$W/mkdir.log" ]'
 check "status: External adapter failure says settings were left unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External adapter unavailable; settings were left unchanged"'
 mkdir "$EXTNET_IFDIR/rtwlan0"
 run
 check "External recovery replaces the failure marker and syncs" 'grep -q "^extsync " "$W/app.log" && grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && ! grep -q "^native" "$W/app.log"'
+
+reset
+mkdir "$EXTNET_IFDIR/wlan0"
+echo 'projection_net=2' > "$SETTINGS"
+run
+check "External adapter failure without a prior marker creates one and never calls native" '[ "$(cat "$STATE/projection_net")" = "external-unavailable adapter" ] && [ ! -e "$W/app.log" ]'
+echo 'projection_net=1' > "$SETTINGS"
+run
+check "Built-in clears External failure and restores native once" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ] && [ -z "$(ls "$STATE")" ]'
+run
+check "Built-in after External failure does not restore native again" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ]'
+echo 'projection_net=2' > "$SETTINGS"
+run
+: > "$W/app.log"
+echo 'projection_net=0' > "$SETTINGS"
+run
+check "Auto with wlan0 clears External failure and restores native once" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ] && [ -z "$(ls "$STATE")" ]'
+run
+check "Auto after External failure does not restore native again" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ]'
 
 reset
 mkdir "$EXTNET_IFDIR/rtwlan0"
@@ -108,12 +129,16 @@ run
 check "Built-in and adapter, External selected: the adapter is synced" 'grep -q "^extsync " "$W/app.log" && grep -q "^external rtwlan0 HKG_USB_Hotspot$" "$STATE/projection_net"'
 check "status: External active reports only the marker interface" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter active: rtwlan0"'
 check "status: External active omits the SSID" '! $SH "$ROOT/bin/extnet-status.sh" | grep -q "HKG_USB_Hotspot"'
+# a valid cache repairs a missing or wrong marker without rerunning extsync
 rm "$STATE/projection_net"
 run
 check "External valid cache recreates a missing marker without syncing" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
 echo "external-unavailable sync" > "$STATE/projection_net"
 run
 check "External valid cache replaces a failure marker without syncing" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
+echo "external rtwlan9 Wrong_SSID" > "$STATE/projection_net"
+run
+check "External valid cache repairs a garbage marker without syncing" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
 run
 check "Built-in and adapter, External selected: not synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 1 ]'
 echo 'projection_net=0' > "$SETTINGS"
@@ -169,7 +194,7 @@ echo 'projection_net=2' > "$SETTINGS"
 FAKE_FAIL=1 run || true
 check "External sync failure: marker and no native restore" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ] && grep -q "^extsync " "$W/app.log" && ! grep -q "^native" "$W/app.log"'
 check "External sync failure: cache is cleared" '[ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/ext-ap.conf.tmp" ] && [ ! -e "$STATE/softap.md5" ]'
-check "status: External sync failure is failed" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External synchronization failed; settings were left unchanged"'
+check "status: External sync failure is retrying without an unchanged claim" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External synchronization failed; retrying"'
 FAKE_FAIL= run
 check "External sync recovery: normal marker and fresh sync" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ] && grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ -e "$STATE/ext-ap.conf" ]'
 
@@ -182,6 +207,25 @@ rmdir "$STATE/ext-ap.conf.tmp"
 check "External local state failure: sync marker and no native restore" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ] && [ ! -e "$W/app.log" ]'
 run
 check "External local state recovery: normal marker" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ -e "$STATE/ext-ap.conf" ]'
+
+mkdir "$W/failmv"
+printf '#!/bin/sh\nexit 1\n' > "$W/failmv/mv"
+chmod +x "$W/failmv/mv"
+for mode in 2 0; do
+    reset
+    mkdir "$EXTNET_IFDIR/rtwlan0"
+    echo "projection_net=$mode" > "$SETTINGS"
+    run
+    echo "garbage marker" > "$STATE/projection_net"
+    out=$(PATH=$W/failmv:$PATH run)
+    check "mode $mode cache-hit marker write failure is logged without sync or native" 'echo "$out" | grep -q "cannot write projection network marker" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
+    if [ "$mode" = 2 ]; then
+        check "External cache-hit marker write failure clears cached state" '[ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/ext-ap.conf.tmp" ] && [ ! -e "$STATE/softap.md5" ]'
+    else
+        check "Auto cache-hit marker write failure leaves external state" '[ ! -e "$STATE/projection_net" ] && [ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/softap.md5" ]'
+    fi
+done
+rm -rf "$W/failmv"
 
 reset
 mkdir "$EXTNET_IFDIR/rtwlan0"
@@ -217,10 +261,11 @@ EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scr
 check "postun.sh removes the switch and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ]'
 check "postun.sh restores the native credentials" 'grep -q "^native $" "$W/app.log"'
 echo "external-unavailable sync" > "$EPP/state/projection_net"
+echo "temporary" > "$EPP/state/projection_net.tmp"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"
 : > "$W/app.log"
 EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
-check "postun.sh removes an External failure marker" '[ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ]'
+check "postun.sh removes an External failure marker and its temporary file" '[ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/projection_net.tmp" ] && [ ! -e "$EPP/state/ext-ap.conf" ]'
 check "postun.sh restores native after an External failure" 'grep -q "^native $" "$W/app.log"'
 
 rm -rf "$EXTNET_IFDIR"/*

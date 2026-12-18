@@ -3,7 +3,7 @@ R=${EXTNET_ROOT:-}
 S=$R/data/nemesis/epp/settings
 ST=$R/data/nemesis/epp/state
 IFD=${EXTNET_IFDIR:-/sys/class/net}
-# the last projection_net= line, read by the shell: the unit's toolbox has no text tools
+# the last projection_net= line, read without external tools: the unit's toolbox has none
 m=
 [ -f "$S" ] && while IFS= read -r l || [ -n "$l" ]; do
     case $l in projection_net=*) m=${l#projection_net=} ;; esac
@@ -22,7 +22,7 @@ case $m in
            external-unavailable\ config)
                echo "bad Projection Network|External hotspot configuration invalid; settings were left unchanged" ;;
            external-unavailable\ sync)
-               echo "bad Projection Network|External synchronization failed; settings were left unchanged" ;;
+               echo "bad Projection Network|External synchronization failed; retrying" ;;
            external-unavailable\ *)
                echo "bad Projection Network|External adapter unavailable; settings were left unchanged" ;;
            external\ *)

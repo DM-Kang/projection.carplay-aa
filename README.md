@@ -19,11 +19,12 @@ is left alone.
 With `External adapter` explicitly selected, a missing adapter or invalid hotspot/EWF configuration records
 `external-unavailable adapter` or `external-unavailable config`; a local state-write or `NemAp extsync` failure
 records `external-unavailable sync`. The service clears its temporary/cache files so a later check retries the
-sync, but it does **not** call the native restore path or clear the last applied credentials. The status reports
-this as failed and says that settings were left unchanged. An `external <interface> <ssid>` marker is active only
-while that interface exists; a missing or unreadable marker means waiting for the initial sync. Recovery replaces
-the failure marker with the normal external marker. This is not strict External-only credential enforcement:
-`Auto` remains the fallback-friendly choice when the external hotspot may disappear.
+sync, and these failures avoid an automatic native restore. Adapter/config status says settings were left
+unchanged; sync status says retrying because `extsync` may already have applied credentials before a later local
+state write fails. An `external <interface> <ssid>` marker is active only while that interface exists; a missing
+or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker with the normal
+external marker. This is not strict External-only credential enforcement: `Auto` remains the fallback-friendly
+choice when the external hotspot may disappear.
 
 ## Wireless CarPlay connect log
 
