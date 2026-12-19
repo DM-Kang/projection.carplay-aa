@@ -112,7 +112,7 @@ A nemSvc(Lcom/broadcom/bt/service/btcmservice/J;)Lcom/broadcom/bt/service/btcmse
     return-object v0
 .end method
 E
-N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmservice/Wlcp$AaHf.smali 107
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmservice/Wlcp$AaHf.smali 88
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;
 .super Ljava/lang/Object;
 .source "Wlcp.java"
@@ -123,10 +123,6 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
 # that request in several BTCM states and the phone does not ask again, so the
 # phone has no handsfree until someone presses the button. Do the same connect
 # once if handsfree is still down a few seconds into the session.
-# Android Auto carries the phone's audio, so its Bluetooth media goes: stock BTCM
-# drops it when Android Auto starts, but skips that once the wireless projection
-# features are on ("WPP has initiative"), and the HU's Bluetooth Audio source then
-# takes over playback from Android Auto. Wlcp$Media brings media back when it ends.
 
 
 .field private final addr:Ljava/lang/String;
@@ -164,7 +160,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
 .end method
 
 .method public run()V
-    .registers 6
+    .registers 5
 
     :try_start
     iget-object v0, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;->svc:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
@@ -189,30 +185,15 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
 
     move-result v3
 
-    if-nez v3, :cond_media
+    if-nez v3, :cond_done
 
     const-string v3, "WlcpBridge"
 
-    const-string v4, "Android Auto phone has no handsfree: connecting it"
+    const-string v2, "Android Auto phone has no handsfree: connecting it"
 
-    invoke-static {v3, v4}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+    invoke-static {v3, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
 
     invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmOnlyHfpConnect(Ljava/lang/String;)Z
-
-    :cond_media
-    invoke-virtual {v0, v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->O(Landroid/bluetooth/BluetoothDevice;)Z
-
-    move-result v3
-
-    if-eqz v3, :cond_done
-
-    const-string v3, "WlcpBridge"
-
-    const-string v4, "Android Auto carries the audio: disconnecting the phone's Bluetooth media"
-
-    invoke-static {v3, v4}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
-
-    invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmOnlyA2dpDisconnect(Ljava/lang/String;)Z
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_done
 
@@ -1431,7 +1412,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3756
+N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3834
 .class public final Lcom/broadcom/bt/service/btcmservice/Wlcp;
 .super Lcom/tcc/iap2/IIap2Listener$Stub;
 .source "Wlcp.java"
@@ -4185,7 +4166,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 .end method
 
 .method public static aaUp(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;)V
-    .registers 3
+    .registers 4
 
     new-instance v0, Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;
 
@@ -4193,6 +4174,84 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     invoke-virtual {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;->start()V
 
+    # media the phone already had when Android Auto started; aaMedia catches it connecting later
+    :try_start
+    invoke-virtual {p0, p1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->as(Ljava/lang/String;)Landroid/bluetooth/BluetoothDevice;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_ret
+
+    invoke-virtual {p0, v0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->O(Landroid/bluetooth/BluetoothDevice;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_ret
+
+    const/4 v1, 0x2
+
+    invoke-static {p0, v0, v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->aaMedia(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Landroid/bluetooth/BluetoothDevice;I)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
+    return-void
+.end method
+
+# Android Auto carries the phone's audio, so its Bluetooth media goes. Stock BTCM drops it when Android Auto
+# starts, but returns before that once the wireless projection features are on ("WPP has initiative"), and the
+# HU's Bluetooth Audio source then takes playback from Android Auto. Called from aaUp and from BTCM's A2DP
+# connection-state broadcast (h.onReceive): state 2 (connected) on the phone Android Auto runs on is dropped.
+# Wlcp$Media brings media back once Android Auto has ended (it stops while an Android Auto address is set).
+.method public static aaMedia(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Landroid/bluetooth/BluetoothDevice;I)V
+    .registers 6
+
+    const/4 v0, 0x2
+
+    if-ne p2, v0, :cond_ret
+
+    if-eqz p0, :cond_ret
+
+    if-eqz p1, :cond_ret
+
+    :try_start
+    const-string v0, "phoneprojection"
+
+    invoke-virtual {p0, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/phoneprojection/PPManager;
+
+    if-eqz v0, :cond_ret
+
+    invoke-virtual {v0}, Landroid/phoneprojection/PPManager;->getAAConnectedBTAddress()Ljava/lang/String;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_ret
+
+    invoke-virtual {p1}, Landroid/bluetooth/BluetoothDevice;->getAddress()Ljava/lang/String;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_ret
+
+    const-string v0, "WlcpBridge"
+
+    const-string v2, "Android Auto carries the audio: disconnecting the phone's Bluetooth media"
+
+    invoke-static {v0, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    invoke-virtual {p0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmOnlyA2dpDisconnect(Ljava/lang/String;)Z
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
     return-void
 .end method
 
@@ -5190,7 +5249,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
 C Lcom/broadcom/bt/service/btcmservice/h;
 K onReceive(Landroid/content/Context;Landroid/content/Intent;)V
-M b5aefbbba19da09e 0 3
+M b5aefbbba19da09e 0 4
 H 359 359 357 361 db1096b85b26b4ac 3
 invoke-virtual {v0}, Landroid/bluetooth/BluetoothDevice;->getAddress()Ljava/lang/String;
 move-result-object v1
@@ -5203,6 +5262,9 @@ H 897 897 895 899 769ee3b56943d0dd 3
 move-result v4
 if-nez v4, 905
 invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->keep(Landroid/bluetooth/BluetoothDevice;)Z
+H 906 906 904 908 6195ba578b85c763 2
+iget-object v4, p0, Lcom/broadcom/bt/service/btcmservice/h;->aM:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+invoke-static {v4, v0, v3}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->aaMedia(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Landroid/bluetooth/BluetoothDevice;I)V
 E
 C Lcom/broadcom/bt/service/btcmservice/p;
 K b(Ljava/lang/String;[B)V
@@ -29638,6 +29700,7 @@ N Lcom/tcc/iap2/Iap2VehicleStatusMsg; com/tcc/iap2/Iap2VehicleStatusMsg.smali 27
 D Lcom/broadcom/bt/service/btcmservice/E;
 D Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 D Lcom/broadcom/bt/service/btcmservice/J;
+D Lcom/broadcom/bt/service/btcmservice/h;
 D Lcom/broadcom/bt/service/btcmservice/t;
 R Landroid/bluetooth/BluetoothAdapter; getBondedDevices()Ljava/util/Set;
 R Landroid/bluetooth/BluetoothAdapter; getDefaultAdapter()Landroid/bluetooth/BluetoothAdapter;
@@ -29789,6 +29852,7 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; post()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb; sLast:Lcom/broadcom/bt/service/btcmservice/Wlcp$Usb;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; <init>()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; aaAddr(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)Ljava/lang/String;
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; aaMedia(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Landroid/bluetooth/BluetoothDevice;I)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; aaUp(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; applyClear()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; arm()V
@@ -29882,6 +29946,7 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; takeover(Lcom/broadcom/bt/service/b
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; triggerComp5()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; upAt(Landroid/bluetooth/BluetoothDevice;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; usbDone()V
+R Lcom/broadcom/bt/service/btcmservice/h; aM:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 R Lcom/broadcom/bt/service/btcmservice/t; aM:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 R Lcom/broadcom/bt/service/btcmservice/t; sendEmptyMessageDelayed(IJ)Z
 R Lcom/tcc/iap2/IIap2EaNativeListener$Stub$Proxy; <init>(Landroid/os/IBinder;)V
@@ -30170,6 +30235,7 @@ R Ljava/lang/String; concat(Ljava/lang/String;)Ljava/lang/String;
 R Ljava/lang/String; contains(Ljava/lang/CharSequence;)Z
 R Ljava/lang/String; endsWith(Ljava/lang/String;)Z
 R Ljava/lang/String; equals(Ljava/lang/Object;)Z
+R Ljava/lang/String; equalsIgnoreCase(Ljava/lang/String;)Z
 R Ljava/lang/String; isEmpty()Z
 R Ljava/lang/String; length()I
 R Ljava/lang/StringBuilder; <init>()V
