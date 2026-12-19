@@ -65,8 +65,16 @@ final class NemBoot implements Runnable {
         Log.i(TAG, "Bluetooth started with the car on (power " + st + "): CarPlay link watch and reconnect armed");
         Wlcp.ev("boot on");
         Wlcp.Spp.fresh();
-        if (NemCtrl.cpPhone(svc) != null)
+        if (cpPhone() != null)
             Wlcp.bootArm(svc);
-        NemCtrl.carOn(svc);
+    }
+
+    /** The phone sppUp last saw (Wlcp$Spp.remember), or null: no CarPlay phone to reconnect yet. */
+    private String cpPhone() {
+        try {
+            return svc.getSharedPreferences("nem_wlcp", 0).getString("cp", null);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 }
