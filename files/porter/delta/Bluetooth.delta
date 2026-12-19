@@ -112,7 +112,7 @@ A nemSvc(Lcom/broadcom/bt/service/btcmservice/J;)Lcom/broadcom/bt/service/btcmse
     return-object v0
 .end method
 E
-N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmservice/Wlcp$AaHf.smali 88
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmservice/Wlcp$AaHf.smali 107
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;
 .super Ljava/lang/Object;
 .source "Wlcp.java"
@@ -123,6 +123,10 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
 # that request in several BTCM states and the phone does not ask again, so the
 # phone has no handsfree until someone presses the button. Do the same connect
 # once if handsfree is still down a few seconds into the session.
+# Android Auto carries the phone's audio, so its Bluetooth media goes: stock BTCM
+# drops it when Android Auto starts, but skips that once the wireless projection
+# features are on ("WPP has initiative"), and the HU's Bluetooth Audio source then
+# takes over playback from Android Auto. Wlcp$Media brings media back when it ends.
 
 
 .field private final addr:Ljava/lang/String;
@@ -160,7 +164,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
 .end method
 
 .method public run()V
-    .registers 5
+    .registers 6
 
     :try_start
     iget-object v0, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf;->svc:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
@@ -185,15 +189,30 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$AaHf; com/broadcom/bt/service/btcmse
 
     move-result v3
 
-    if-nez v3, :cond_done
+    if-nez v3, :cond_media
 
     const-string v3, "WlcpBridge"
 
-    const-string v2, "Android Auto phone has no handsfree: connecting it"
+    const-string v4, "Android Auto phone has no handsfree: connecting it"
 
-    invoke-static {v3, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+    invoke-static {v3, v4}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
 
     invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmOnlyHfpConnect(Ljava/lang/String;)Z
+
+    :cond_media
+    invoke-virtual {v0, v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->O(Landroid/bluetooth/BluetoothDevice;)Z
+
+    move-result v3
+
+    if-eqz v3, :cond_done
+
+    const-string v3, "WlcpBridge"
+
+    const-string v4, "Android Auto carries the audio: disconnecting the phone's Bluetooth media"
+
+    invoke-static {v3, v4}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmOnlyA2dpDisconnect(Ljava/lang/String;)Z
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_done
 
