@@ -79,10 +79,10 @@ postuninstall=scripts/postun.sh
 ;     CarPlayControlClient, which Telechips left out: TccCarPlay_ConnectCarPlay is NOT_SUPPORTED).
 ;     AirPlay-Receiver-Device-ID is the AirPlay device id, the HU's Bluetooth address with its first byte 0x11
 ;     (TccCarPlayInternal_GetMACAddress). For 10 min after each car-on it looks for the phone (from 8 s, every 5 s for
-;     2 min, then every 15 s) with its own mDNS query on wlan0 (legacy unicast, so the phone answers it directly):
-;     not NsdManager, whose NsdService stops mdnsd when its last client goes, and DiPO's AirPlay runs on that mdnsd.
-;     4 answered requests per car-on, 20 s apart. It never looks with the car off, a session up, the CarPlay link
-;     up, Bluetooth busy connecting, USB CarPlay, after a profile switch, when Wlcp.held or Wlcp.blocked holds CarPlay
+;     2 min, then every 15 s) with its own mDNS query on wlan0 (legacy unicast, so the phone answers it directly): not
+;     NsdManager, whose NsdService stops mdnsd when its last client goes, and DiPO's AirPlay runs on that mdnsd. 4
+;     answered requests per car-on, 20 s apart. It never looks with the car off, a session up, the phone connected
+;     over Bluetooth (any profile), USB CarPlay, after a profile switch, when Wlcp.held or Wlcp.blocked holds CarPlay
 ;     for the phone, or before the phone's first CarPlay over Bluetooth (the phone it uses is the one sppUp saved).
 ;   - Bluetooth and DiPO write one line per connect step to the events log buffer (tag 1313164544, Wlcp.ev, e/b.nemEv):
 ;     adb logcat -b events -d | grep 1313164544. The main buffer turns over in about a minute on these units.

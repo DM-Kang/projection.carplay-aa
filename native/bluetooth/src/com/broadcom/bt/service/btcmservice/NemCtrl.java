@@ -34,7 +34,7 @@ import java.util.Map;
  * <p>
  * After each car-on this looks for those phones for 10 minutes, every 5 s for the first 2 minutes and every 15 s
  * after, but only while nothing holds the request: the same holds as the Bluetooth path (Wlcp.blocked, held,
- * profile switch, car off, USB, a session, the CarPlay link up or Bluetooth busy connecting). It asks with its own
+ * profile switch, car off, USB, a session, the CarPlay link up or the phone connected over Bluetooth). It asks with its own
  * mDNS query (a legacy unicast query, RFC 6762 6.7, from a port of its own, which the phone answers directly), not
  * NsdManager: NsdService stops mdnsd when its last client goes, and DiPO's AirPlay advertisement runs on that mdnsd.
  * The query also gives the phone's IPv4 address, which needs no interface scope.
@@ -168,8 +168,6 @@ final class NemCtrl implements Runnable {
             return "no CarPlay phone known yet (CarPlay over Bluetooth once first)";
         if (svc.btcmIsSppConnectedDevice(cp))
             return "the CarPlay phone's Bluetooth link is up";
-        if (svc.btcmIsBusy())
-            return "Bluetooth is connecting";
         if (Wlcp.held(cp))
             return "CarPlay was ended on the HU";
         if (Wlcp.switching())
@@ -177,6 +175,15 @@ final class NemCtrl implements Runnable {
         BluetoothDevice d = svc.as(cp);
         if (d != null && Wlcp.blocked(svc, d))
             return "Bluetooth holds CarPlay for this phone";
+        // Bluetooth reaches the phone (handsfree or media up): the CarPlay link follows (Wlcp$Spp). Only trying to
+        // connect (btcmIsBusy) is no reason: the reconnect keeps trying while the phone's Bluetooth is off.
+        if (d != null) {
+            boolean[] up = svc.btcmGetConnectedProfilesAll(d);
+            if (up != null)
+                for (boolean b : up)
+                    if (b)
+                        return "the CarPlay phone is connected over Bluetooth";
+        }
         return null;
     }
 
