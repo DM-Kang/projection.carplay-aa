@@ -150,13 +150,14 @@ check "An unchanged softap.conf is not synced again" '[ "$(grep -c "^extsync " "
 EPP=$W/epp
 EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
 check "post.sh registers the projection_net switch" 'grep -qx "choices=Auto|Built-in|External adapter" "$EPP/switches/projection_net" && grep -qx "package=projection.carplay-aa" "$EPP/switches/projection_net"'
+check "post.sh registers both scale switches" 'grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/carplay_scale" && grep -qx "ui=scale" "$EPP/switches/carplay_scale" && grep -qx "role=apple" "$EPP/switches/carplay_scale" && grep -qx "default=3" "$EPP/switches/carplay_scale" && grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/aa_scale" && grep -qx "role=android" "$EPP/switches/aa_scale"'
 mkdir -p "$EPP/state" "$EXTNET_IFDIR/wlan0"
 echo "external rtwlan0 old" > "$EPP/state/projection_net"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"
 echo "oldhash" > "$EPP/state/softap.md5"
 : > "$W/app.log"
 EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
-check "postun.sh removes the switch and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ]'
+check "postun.sh removes the switch and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/switches/carplay_scale" ] && [ ! -e "$EPP/switches/aa_scale" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ]'
 check "postun.sh restores the native credentials" 'grep -q "^native $" "$W/app.log"'
 
 echo 'projection_net=1' > "$SETTINGS"
