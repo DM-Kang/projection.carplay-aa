@@ -45,8 +45,8 @@ lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
 n = next(i for i, l in enumerate(lines) if l.startswith("N Lepp/AaScale;"))
 count = int(lines[n].split()[-1])
 body = lines[n + 1:n + 1 + count]
-if not lines[n + 1 + count].startswith("C "):
-    raise SystemExit("AaScale record length %s does not reach the next class" % count)
+if not lines[n + 1 + count][:2] in ("C ", "N ", "D ", "R "):
+    raise SystemExit("AaScale record length %s does not reach the next record" % count)
 text = "\n".join(body)
 if ".field static final PCT:[I" not in text or "sget-object v1, Lepp/AaScale;->PCT:[I" not in text:
     raise SystemExit("packed AaScale percent() has no PCT field")

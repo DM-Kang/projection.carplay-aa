@@ -51,6 +51,12 @@ reset
 mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
 run
 check "Auto: the built-in module wins when wlan0 exists" '[ ! -e "$W/app.log" ]'
+# the check every 10 s on such a car, with nothing cached: no rm (nor any other program)
+mkdir -p "$W/rmlog"
+printf '#!/bin/sh\necho "$*" >> %s/rm.log\nexec %s "$@"\n' "$W" "$(command -v rm)" > "$W/rmlog/rm"
+chmod +x "$W/rmlog/rm"
+PATH=$W/rmlog:$PATH run
+check "Auto, built-in module, nothing cached: no rm" '[ ! -e "$W/rm.log" ]'
 
 reset
 mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
@@ -81,6 +87,23 @@ mkdir "$EXTNET_IFDIR/rtwlan0"
 echo 'projection_net=2' > "$SETTINGS"
 run
 check "External selected: sync even with wlan0 absent" 'grep -q "^extsync " "$W/app.log"'
+
+# built-in Wi-Fi and a USB adapter both there (a car with wlan0, a stick for the external hotspot): the switch decides
+reset
+mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
+echo 'projection_net=2' > "$SETTINGS"
+run
+check "Built-in and adapter, External selected: the adapter is synced" 'grep -q "^extsync " "$W/app.log" && grep -q "^external rtwlan0 HKG_USB_Hotspot$" "$STATE/projection_net"'
+run
+check "Built-in and adapter, External selected: not synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 1 ]'
+echo 'projection_net=0' > "$SETTINGS"
+run
+check "Built-in and adapter, back to Auto: built-in credentials back, cache gone" 'grep -q "^native $" "$W/app.log" && [ -z "$(ls "$STATE")" ]'
+run
+check "Built-in and adapter, Auto: nothing more" '[ "$(grep -c . "$W/app.log")" = 2 ]'
+echo 'projection_net=2' > "$SETTINGS"
+run
+check "Built-in and adapter, External again: synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ]'
 
 reset
 mkdir "$EXTNET_IFDIR/rtwlan0"
