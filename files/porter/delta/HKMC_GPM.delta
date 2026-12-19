@@ -774,7 +774,6 @@ D Lcom/google/android/projection/service/GalReceiverService$ConnectionHandler;
 D Lcom/google/android/projection/service/GalReceiverService;
 D Lcom/google/android/projection/sink/e/a;
 D Lcom/google/android/projection/sink/ui/MainActivity;
-D Lcom/google/android/projection/sink/ui/NemCam;
 R Landroid/app/Activity; onWindowFocusChanged(Z)V
 R Landroid/content/Context; getSystemService(Ljava/lang/String;)Ljava/lang/Object;
 R Landroid/content/ContextWrapper; getBaseContext()Landroid/content/Context;
@@ -820,7 +819,6 @@ R Lcom/google/android/projection/sink/e/a; mService:Lcom/google/android/projecti
 R Lcom/google/android/projection/sink/ui/MainActivity; iS:Landroid/view/SurfaceView;
 R Lcom/google/android/projection/sink/ui/NemCam; <init>()V
 R Lcom/google/android/projection/sink/ui/NemCam; heal(Landroid/view/SurfaceView;)V
-R Lcom/google/android/projection/sink/ui/NemCam; run()V
 R Lcom/google/android/projection/sink/ui/NemCam; sBusy:Z
 R Lcom/google/android/projection/sink/ui/NemCam; sCb:Lcom/google/android/projection/sink/ui/NemCam;
 R Lcom/google/android/projection/sink/ui/NemCam; sView:Ljava/lang/ref/WeakReference;
