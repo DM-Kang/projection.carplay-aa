@@ -4,14 +4,14 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.20
+package-version=1.0.21
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 - Custom Scaling, 70% to 130%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="Wireless CarPlay connects after a cold boot"
+changelog="Android Auto no longer leaves Bluetooth Audio connected"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -76,6 +76,11 @@ postuninstall=scripts/postun.sh
 ;     link would arm them.
 ;   - Bluetooth and DiPO write one line per connect step to the events log buffer (tag 1313164544, Wlcp.ev, e/b.nemEv):
 ;     adb logcat -b events -d | grep 1313164544. The main buffer turns over in about a minute on these units.
+; - Bluetooth: once the wireless projection features are on, stock BTCM stops dropping the Android Auto phone's media
+;   when Android Auto starts (btcmSetupConnectivityConnectionStatus returns at "WPP has initiative"), so Bluetooth
+;   Audio stayed connected and took playback from Android Auto. Wlcp.aaMedia disconnects that phone's A2DP
+;   (btcmOnlyA2dpDisconnect) when Android Auto starts (aaUp) and whenever it connects during the session (BTCM's A2DP
+;   state broadcast, h.onReceive); Wlcp$Media brings it back when Android Auto ends.
 ; - Bluetooth: the SPP send path (J.d, p.b) no longer logs "Valid byte: [B@..." once per byte sent (hmg_nemesis#247). Every
 ;   byte passes that range check, so it was ~2 lines per byte with wireless projection on; the loop stays, the Log.d is gone.
 ; - overrides for CEEV CAN 250818 (feature/epp-ewf).
