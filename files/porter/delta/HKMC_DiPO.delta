@@ -500,6 +500,51 @@ A nemGo()V 22
 
     return-void
 .end method
+A nemNowPlaying()V 44
+.method public final nemNowPlaying()V
+    .registers 3
+
+    # stock e(I) starts these only for USB; stop first so a session back on the same iAP2 link gets them again
+    :try_start_np
+    invoke-direct {p0}, Lcom/daudio/app/dipo/e/b;->Y()Lcom/tcc/iap2/IIap2Service;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_np
+
+    invoke-interface {v0}, Lcom/tcc/iap2/IIap2Service;->Iap2SvcNowPlayingStop()Z
+
+    invoke-interface {v0}, Lcom/tcc/iap2/IIap2Service;->Iap2SvcTelephonyStopCallState()Z
+
+    invoke-interface {v0}, Lcom/tcc/iap2/IIap2Service;->Iap2SvcTelephonyStopUpdates()Z
+
+    invoke-interface {v0}, Lcom/tcc/iap2/IIap2Service;->Iap2SvcNowPlayingStart()Z
+
+    move-result v1
+
+    invoke-interface {v0}, Lcom/tcc/iap2/IIap2Service;->Iap2SvcTelephonyStartCallState()Z
+
+    invoke-interface {v0}, Lcom/tcc/iap2/IIap2Service;->Iap2SvcTelephonyStartUpdates()Z
+    :try_end_np
+    .catch Ljava/lang/Throwable; {:try_start_np .. :try_end_np} :catch_np
+
+    const-string v0, "now playing: started"
+
+    if-nez v1, :cond_ev
+
+    const-string v0, "now playing: not started (iAP2 not ready)"
+
+    :cond_ev
+    invoke-static {v0}, Lcom/daudio/app/dipo/e/b;->nemEv(Ljava/lang/String;)V
+
+    :cond_np
+    return-void
+
+    :catch_np
+    move-exception v0
+
+    return-void
+.end method
 A nemSessOn()V 21
 .method public final nemSessOn()V
     .registers 2
@@ -787,7 +832,7 @@ iget-object v0, p0, Lcom/daudio/app/dipo/e/m;->Q:Lcom/daudio/app/dipo/e/b;
 invoke-virtual {v0}, Lcom/daudio/app/dipo/e/b;->nemEnded()V
 K onSessionStarted(Lcom/daudio/app/dipo/telechips/CarPlayTransportType;)V
 M 0c1bdc6246f70d73 0 1
-H 26 26 24 28 242a1a1144a671fa 13
+H 26 26 24 28 242a1a1144a671fa 17
 iget-object v1, p0, Lcom/daudio/app/dipo/e/m;->Q:Lcom/daudio/app/dipo/e/b;
 invoke-static {v1}, Lcom/daudio/app/dipo/e/b;->m(Lcom/daudio/app/dipo/e/b;)Lcom/daudio/app/dipo/e/u;
 move-result-object v0
@@ -801,6 +846,10 @@ goto :nem_nu
 const/4 v2, 0x1
 iput-boolean v2, v1, Lcom/daudio/app/dipo/e/b;->nemWait:Z
 :nem_nu
+sget-object v2, Lcom/daudio/app/dipo/telechips/CarPlayTransportType;->Wireless:Lcom/daudio/app/dipo/telechips/CarPlayTransportType;
+if-ne p1, v2, :nem_np
+invoke-virtual {v1}, Lcom/daudio/app/dipo/e/b;->nemNowPlaying()V
+:nem_np
 E
 C Lcom/daudio/app/dipo/e/u;
 A sessOn()V 9
@@ -1885,6 +1934,7 @@ R Lcom/daudio/app/dipo/e/b; C()V
 R Lcom/daudio/app/dipo/e/b; K()Ljava/lang/String;
 R Lcom/daudio/app/dipo/e/b; LOG_TAG:Ljava/lang/String;
 R Lcom/daudio/app/dipo/e/b; M()V
+R Lcom/daudio/app/dipo/e/b; Y()Lcom/tcc/iap2/IIap2Service;
 R Lcom/daudio/app/dipo/e/b; a(Lcom/daudio/app/dipo/e/b;)Ljava/lang/String;
 R Lcom/daudio/app/dipo/e/b; ah:Lcom/daudio/app/dipo/e/u;
 R Lcom/daudio/app/dipo/e/b; al:Lcom/daudio/app/dipo/telechips/CarPlayService;
@@ -1903,6 +1953,7 @@ R Lcom/daudio/app/dipo/e/b; nemGen:I
 R Lcom/daudio/app/dipo/e/b; nemGo()V
 R Lcom/daudio/app/dipo/e/b; nemIdle()V
 R Lcom/daudio/app/dipo/e/b; nemKey()V
+R Lcom/daudio/app/dipo/e/b; nemNowPlaying()V
 R Lcom/daudio/app/dipo/e/b; nemProfile()V
 R Lcom/daudio/app/dipo/e/b; nemReoffer(I)Z
 R Lcom/daudio/app/dipo/e/b; nemSess:Z
@@ -1962,6 +2013,12 @@ R Lcom/daudio/app/dipo/ui/b; nrqT:J
 R Lcom/hkmc/app/HKMCService; attachBaseContext(Landroid/content/Context;)V
 R Lcom/hkmc/app/HKMCService; sendBroadcast(Landroid/content/Intent;)V
 R Lcom/hkmc/app/HKMCService; startActivity(Landroid/content/Intent;)V
+R Lcom/tcc/iap2/IIap2Service; Iap2SvcNowPlayingStart()Z
+R Lcom/tcc/iap2/IIap2Service; Iap2SvcNowPlayingStop()Z
+R Lcom/tcc/iap2/IIap2Service; Iap2SvcTelephonyStartCallState()Z
+R Lcom/tcc/iap2/IIap2Service; Iap2SvcTelephonyStartUpdates()Z
+R Lcom/tcc/iap2/IIap2Service; Iap2SvcTelephonyStopCallState()Z
+R Lcom/tcc/iap2/IIap2Service; Iap2SvcTelephonyStopUpdates()Z
 R Ljava/lang/Class; getName()Ljava/lang/String;
 R Ljava/lang/Integer; intValue()I
 R Ljava/lang/Object; <init>()V

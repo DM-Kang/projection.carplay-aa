@@ -4,14 +4,14 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.22
+package-version=1.0.23
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 - Custom Scaling, 70% to 130%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="Explicit External failures avoid native restore"
+changelog="Wireless CarPlay shows the playing song on the car"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -43,6 +43,11 @@ postuninstall=scripts/postun.sh
 ;   picture. Custom Scaling replaces that constant. 100% keeps 0.67. 70% to 130% in steps of 10 scale
 ;   it (epp/CarPlayScale). nb() is not the wireless branch (that was mU). Wired and wireless both read
 ;   it once, when DiPO starts.
+; - DiPO: the iAP2 Now Playing, call state and telephony updates were started only for USB sessions (e/b.e(I) skips
+;   Wireless, on every corpus build, Korean factory-wireless ones too), so a wireless session showed "Apple CarPlay
+;   is running" with no song. When a wireless session starts (e/m.onSessionStarted), e/b.nemNowPlaying stops and
+;   starts the three on the iAP2 link, so a session that comes back on the same link gets them again (#12).
+;   Events log: "now playing: started", or "not started (iAP2 not ready)".
 ; - GPM: AaScale multiplies the wide video offer's density by the same percent when a video size is
 ;   offered (epp/AaScale). 100% leaves it alone. Wired and wireless Android Auto both use that offer.
 ; - Audio (livepatch audio kind): the media list (PCM 44.1 kHz stereo) also offers PCM 48 kHz stereo on every transport,
