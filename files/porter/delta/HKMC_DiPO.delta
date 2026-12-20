@@ -832,10 +832,325 @@ A sessEnd()V 15
 F mSess:Z 1
 .field private mSess:Z
 E
+N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
+.class public final Lepp/CarPlayScale;
+.super Ljava/lang/Object;
+.source "CarPlayScale.java"
+
+
+# static fields
+.field private static final F:D
+
+.field static final PCT:[I
+
+.field static final STOCK:D
+
+
+# direct methods
+.method static constructor <clinit>()V
+    .registers 3
+
+    const-wide v0, 0x3fe570a3e0000000L
+
+    invoke-static {v0, v1}, Ljava/lang/Double;->longBitsToDouble(J)D
+
+    move-result-wide v0
+
+    sput-wide v0, Lepp/CarPlayScale;->STOCK:D
+
+    const/4 v0, 0x7
+
+    new-array v0, v0, [I
+
+    fill-array-data v0, :array_pct
+
+    sput-object v0, Lepp/CarPlayScale;->PCT:[I
+
+    const-string v0, "scale_mode"
+
+    invoke-static {v0}, Lepp/CarPlayScale;->read(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    const-string v1, "scale_global"
+
+    invoke-static {v1}, Lepp/CarPlayScale;->read(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v1
+
+    const-string v2, "carplay_scale"
+
+    invoke-static {v2}, Lepp/CarPlayScale;->read(Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-static {v0, v1, v2}, Lepp/CarPlayScale;->chosen(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lepp/CarPlayScale;->from(Ljava/lang/String;)D
+
+    move-result-wide v0
+
+    sput-wide v0, Lepp/CarPlayScale;->F:D
+
+    return-void
+
+    :array_pct
+    .array-data 4
+        0x46
+        0x50
+        0x5a
+        0x64
+        0x6e
+        0x78
+        0x82
+    .end array-data
+.end method
+
+.method private constructor <init>()V
+    .registers 1
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    return-void
+.end method
+
+.method public static factor()D
+    .registers 2
+
+    sget-wide v0, Lepp/CarPlayScale;->F:D
+
+    return-wide v0
+.end method
+
+.method static chosen(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    .registers 4
+
+    const-string v0, "0"
+
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :own
+
+    if-eqz p1, :own
+
+    return-object p1
+
+    :own
+    return-object p2
+.end method
+
+.method static percent(Ljava/lang/String;)I
+    .registers 3
+
+    if-eqz p0, :stock
+
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
+
+    move-result v0
+
+    const/4 v1, 0x1
+
+    if-ne v0, v1, :stock
+
+    const/4 v0, 0x0
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->charAt(I)C
+
+    move-result v0
+
+    add-int/lit8 v0, v0, -0x30
+
+    if-ltz v0, :stock
+
+    const/4 v1, 0x7
+
+    if-ge v0, v1, :stock
+
+    sget-object v1, Lepp/CarPlayScale;->PCT:[I
+
+    aget v0, v1, v0
+
+    return v0
+
+    :stock
+    const/16 v0, 0x64
+
+    return v0
+.end method
+
+.method static from(Ljava/lang/String;)D
+    .registers 6
+
+    invoke-static {p0}, Lepp/CarPlayScale;->percent(Ljava/lang/String;)I
+
+    move-result v4
+
+    const/16 v0, 0x64
+
+    if-ne v4, v0, :scaled
+
+    sget-wide v0, Lepp/CarPlayScale;->STOCK:D
+
+    return-wide v0
+
+    :scaled
+    sget-wide v0, Lepp/CarPlayScale;->STOCK:D
+
+    const-wide v2, 0x4059000000000000L
+
+    mul-double v0, v0, v2
+
+    int-to-double v2, v4
+
+    div-double v0, v0, v2
+
+    return-wide v0
+.end method
+
+.method private static read(Ljava/lang/String;)Ljava/lang/String;
+    .registers 6
+
+    const/4 v0, 0x0
+
+    .line 36
+    :try_start_1
+    new-instance v1, Ljava/io/BufferedReader;
+
+    new-instance v2, Ljava/io/FileReader;
+
+    const-string v3, "/data/nemesis/epp/settings"
+
+    invoke-direct {v2, v3}, Ljava/io/FileReader;-><init>(Ljava/lang/String;)V
+
+    invoke-direct {v1, v2}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;)V
+    :try_end_d
+    .catch Ljava/lang/Exception; {:try_start_1 .. :try_end_d} :catch_4e
+    .catchall {:try_start_1 .. :try_end_d} :catchall_47
+
+    .line 37
+    :cond_d
+    :try_start_d
+    invoke-virtual {v1}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_3e
+
+    .line 38
+    new-instance v3, Ljava/lang/StringBuilder;
+
+    invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v3, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v3
+
+    const-string v4, "="
+
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v3
+
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v3
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v3
+
+    if-eqz v3, :cond_d
+
+    .line 39
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
+
+    move-result p0
+
+    add-int/lit8 p0, p0, 0x1
+
+    invoke-virtual {v2, p0}, Ljava/lang/String;->substring(I)Ljava/lang/String;
+
+    move-result-object p0
+
+    invoke-virtual {p0}, Ljava/lang/String;->trim()Ljava/lang/String;
+
+    move-result-object p0
+    :try_end_3a
+    .catch Ljava/lang/Exception; {:try_start_d .. :try_end_3a} :catch_45
+    .catchall {:try_start_d .. :try_end_3a} :catchall_42
+
+    .line 45
+    :try_start_3a
+    invoke-virtual {v1}, Ljava/io/BufferedReader;->close()V
+    :try_end_3d
+    .catch Ljava/lang/Exception; {:try_start_3a .. :try_end_3d} :catch_3d
+
+    :catch_3d
+    return-object p0
+
+    :cond_3e
+    :goto_3e
+    :try_start_3e
+    invoke-virtual {v1}, Ljava/io/BufferedReader;->close()V
+    :try_end_41
+    .catch Ljava/lang/Exception; {:try_start_3e .. :try_end_41} :catch_52
+
+    goto :goto_52
+
+    :catchall_42
+    move-exception p0
+
+    move-object v0, v1
+
+    goto :goto_48
+
+    :catch_45
+    nop
+
+    goto :goto_4f
+
+    :catchall_47
+    move-exception p0
+
+    :goto_48
+    if-eqz v0, :cond_4d
+
+    :try_start_4a
+    invoke-virtual {v0}, Ljava/io/BufferedReader;->close()V
+    :try_end_4d
+    .catch Ljava/lang/Exception; {:try_start_4a .. :try_end_4d} :catch_4d
+
+    .line 48
+    :catch_4d
+    :cond_4d
+    throw p0
+
+    :catch_4e
+    move-object v1, v0
+
+    :goto_4f
+    if-eqz v1, :cond_52
+
+    goto :goto_3e
+
+    :catch_52
+    :cond_52
+    :goto_52
+    return-object v0
+.end method
 C Lcom/daudio/app/dipo/e/a/i;
 K mU()I
 M 9f11b946e4aaacdb 0 1
 H 17 21 15 23 d5d314347a290f9c 0
+K nb()V
+M c1f297c82b50a06b 0 1
+H 19 20 17 22 19c4f2c48c921a12 2
+invoke-static {}, Lepp/CarPlayScale;->factor()D
+move-result-wide v3
 E
 C Lcom/daudio/app/dipo/service/DipoService;
 A panelOff()Z 59

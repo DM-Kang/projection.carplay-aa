@@ -4,11 +4,12 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.18
+package-version=1.0.22
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
+- Custom Scaling, 70% to 130%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
 changelog="Explicit External failures avoid native restore"
 os=any
@@ -38,6 +39,12 @@ postuninstall=scripts/postun.sh
 ; - DiPO: split screen streams CarPlay 1280 wide on wireless too (e/a/i.mU dropped its isSupportWirelessCarPlay
 ;   gate). The feature comes from wireless.projection on these wired-only units; the wireless branch kept 1920 while
 ;   the view and the declared physical width were split-sized, so touches were off.
+; - DiPO: wide-screen physical width (e/a/i.nb) was multiplied by (double) 0.67f, the 1280-of-1920
+;   picture. Custom Scaling replaces that constant. 100% keeps 0.67. 70% to 130% in steps of 10 scale
+;   it (epp/CarPlayScale). nb() is not the wireless branch (that was mU). Wired and wireless both read
+;   it once, when DiPO starts.
+; - GPM: AaScale multiplies the wide video offer's density by the same percent when a video size is
+;   offered (epp/AaScale). 100% leaves it alone. Wired and wireless Android Auto both use that offer.
 ; - Audio (livepatch audio kind): the media list (PCM 44.1 kHz stereo) also offers PCM 48 kHz stereo on every transport,
 ;   so wired 48 kHz music is not resampled (#149). bin/livepatch: e0fc0b7 sources plus this change, NDK r21e.
 ; - DiPO: onModeChanged (e/m) skipped a mode equal to its last one even when DipoService still held another screen (a new
@@ -62,8 +69,18 @@ postuninstall=scripts/postun.sh
 ;     when Iap2Service goes away or the car comes on).
 ;   - Bluetooth: an iAP2 auth failure restarts iAP2 only while the CarPlay link is up (Wlcp.authRetry), so a dropped
 ;     phone no longer leaves a session with no phone and a once-a-second device search running for hours.
+;   - Bluetooth (NemBoot, 1.0.20): on a cold boot the car is already on, so the power listener never reports ACC ON
+;     and nothing above was armed until the first CarPlay link of the boot (a warm start keeps it from the last
+;     drive). When the Bluetooth service starts (E.e), the power status (MicomPowerManager.getPowerStatus) is read and,
+;     with the car on, the CarPlay link watch (Wlcp$Spp) and the reconnect watchdog are armed as ACC ON and a CarPlay
+;     link would arm them.
 ;   - Bluetooth and DiPO write one line per connect step to the events log buffer (tag 1313164544, Wlcp.ev, e/b.nemEv):
 ;     adb logcat -b events -d | grep 1313164544. The main buffer turns over in about a minute on these units.
+; - Bluetooth: once the wireless projection features are on, stock BTCM stops dropping the Android Auto phone's media
+;   when Android Auto starts (btcmSetupConnectivityConnectionStatus returns at "WPP has initiative"), so Bluetooth
+;   Audio stayed connected and took playback from Android Auto. Wlcp.aaMedia disconnects that phone's A2DP
+;   (btcmOnlyA2dpDisconnect) when Android Auto starts (aaUp) and whenever it connects during the session (BTCM's A2DP
+;   state broadcast, h.onReceive); Wlcp$Media brings it back when Android Auto ends.
 ; - Bluetooth: the SPP send path (J.d, p.b) no longer logs "Valid byte: [B@..." once per byte sent (hmg_nemesis#247). Every
 ;   byte passes that range check, so it was ~2 lines per byte with wireless projection on; the loop stays, the Log.d is gone.
 ; - overrides for CEEV CAN 250818 (feature/epp-ewf).
