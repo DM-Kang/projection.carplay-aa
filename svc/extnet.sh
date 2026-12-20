@@ -95,23 +95,48 @@ leave_external() { # drop the cache once, then let the native path take over
     [ "$had" = 1 ] && restore_native
 }
 
+write_marker() {
+    local line=$1 tmp=$ST/projection_net.tmp current=
+    if [ -f "$ST/projection_net" ] && [ -r "$ST/projection_net" ]; then
+        IFS= read -r current < "$ST/projection_net"
+    fi
+    [ "$current" = "$line" ] && return 0
+    umask 077
+    if putline "$line" > "$tmp" && mv "$tmp" "$ST/projection_net"; then return 0; fi
+    rm -f "$tmp"
+    say1 "cannot write projection network marker"
+    return 1
+}
+
+external_failed() { # Explicit External avoids native restore; other modes keep the native path.
+    [ "$M" = 2 ] || { leave_external; return 0; }
+    if [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/ext-ap.conf.tmp" ] || \
+            [ -e "$ST/softap.md5" ] || [ -e "$ST/projection_net.tmp" ]; then
+        rm -f "$ST/ext-ap.conf" "$ST/ext-ap.conf.tmp" "$ST/softap.md5" "$ST/projection_net.tmp"
+    fi
+    if [ ! -d "$ST" ]; then
+        mkdir -p "$ST" || { say1 "cannot write projection network state"; return 0; }
+    fi
+    write_marker "external-unavailable $1"
+}
+
 once() {
-    local i f ssid psk cur new out
+    local i f ssid psk cur new out hash
     mode
-    iface "$M" || { leave_external; return 0; }
+    iface "$M" || { external_failed adapter; return 0; }
     i=$I
     f=$(conf)
-    [ -f "$f" ] || { leave_external; say1 "no external hotspot config"; return 0; }
-    [ -f "$EWF" ] || { leave_external; say1 "no EWF nemap.jar"; return 0; }
+    [ -f "$f" ] || { external_failed config; say1 "no external hotspot config"; return 0; }
+    [ -f "$EWF" ] || { external_failed config; say1 "no EWF nemap.jar"; return 0; }
     kv WIFI_MODE "$f"
     [ "$(unquote "$V")" = ap ] || {
-        leave_external; say1 "external hotspot is not in AP mode"; return 0; }
+        external_failed config; say1 "external hotspot is not in AP mode"; return 0; }
     kv AP_SSID "$f"
     ssid=$(unquote "$V")
     kv AP_PASS "$f"
     psk=$(unquote "$V")
     if [ -z "$ssid" ] || [ ${#psk} -lt 8 ]; then
-        leave_external
+        external_failed config
         say1 "external hotspot is not WPA2: ssid=${ssid:-<empty>}"
         return 0
     fi
@@ -119,20 +144,24 @@ once() {
 psk=$psk"
     cur=$(cat "$ST/ext-ap.conf" 2>/dev/null)
     hash=$(sum "$SOFTAP")
-    [ "$cur" = "$new" ] && [ "$(cat "$ST/softap.md5" 2>/dev/null)" = "$hash" ] && return 0
-    mkdir -p "$ST" || return 0
+    if [ "$cur" = "$new" ] && [ "$(cat "$ST/softap.md5" 2>/dev/null)" = "$hash" ]; then
+        write_marker "external $i $ssid" || external_failed sync
+        return 0
+    fi
+    mkdir -p "$ST" || { external_failed sync; return 0; }
     umask 077
-    putline "$new" > "$ST/ext-ap.conf.tmp" || return 0
+    putline "$new" > "$ST/ext-ap.conf.tmp" || {
+        external_failed sync; say1 "cannot write external hotspot cache"; return 0; }
     # Write the marker before EWF's apsync can undo the sync.
-    putline "external $i $ssid" > "$ST/projection_net" || {
-        rm -f "$ST/ext-ap.conf.tmp"; return 0; }
+    write_marker "external $i $ssid" || {
+        rm -f "$ST/ext-ap.conf.tmp"; external_failed sync; return 0; }
     if out=$(CLASSPATH=$EWF "$APP" /system/bin NemAp extsync "$ST/ext-ap.conf.tmp" 2>&1) \
-            && mv "$ST/ext-ap.conf.tmp" "$ST/ext-ap.conf"; then
-        sum "$SOFTAP" > "$ST/softap.md5"
+            && mv "$ST/ext-ap.conf.tmp" "$ST/ext-ap.conf" \
+            && sum "$SOFTAP" > "$ST/softap.md5"; then
         [ -n "$out" ] && say1 "$out"
     else
         rm -f "$ST/ext-ap.conf.tmp"
-        leave_external
+        external_failed sync
         say1 "external sync failed: $out"
     fi
 }

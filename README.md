@@ -16,6 +16,16 @@ For cars without the factory Wi-Fi module, the package also accepts a hotspot fr
 projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the owner's hotspot)
 is left alone.
 
+With `External adapter` explicitly selected, a missing adapter or invalid hotspot/EWF configuration records
+`external-unavailable adapter` or `external-unavailable config`; a local state-write or `NemAp extsync` failure
+records `external-unavailable sync`. The service clears its temporary/cache files so a later check retries the
+sync, and these failures avoid an automatic native restore. Adapter/config status says settings were left
+unchanged; sync status says retrying because `extsync` may already have applied credentials before a later local
+state write fails. An `external <interface> <ssid>` marker is active only while that interface exists; a missing
+or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker with the normal
+external marker. This is not strict External-only credential enforcement: `Auto` remains the fallback-friendly
+choice when the external hotspot may disappear.
+
 ## Wireless CarPlay connect log
 
 Bluetooth and DiPO write one line per wireless CarPlay step (CarPlay link up or down, CarPlay link or Bluetooth
