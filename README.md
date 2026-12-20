@@ -20,8 +20,8 @@ is left alone.
 
 Bluetooth and DiPO write one line per wireless CarPlay step (CarPlay link up or down, CarPlay link or Bluetooth
 connect started, iAP2 offered, iAP2 up or down, waiting for AirPlay, AP cycled, session started or ended, CarPlay
-offered again) to the events log buffer, which keeps a whole drive; the main buffer turns over in about a minute on
-these units. Read it after a failed start:
+offered again, Bluetooth started with the car on) to the events log buffer, which keeps a whole drive; the main buffer
+turns over in about a minute on these units. Read it after a failed start:
 
 ```sh
 adb logcat -b events -v time -d | grep 1313164544
@@ -39,6 +39,13 @@ alone, and a larger percent raises it. `HKMC_GPM` reads it when it offers a vide
 
 Enhanced Phone Projection 4.1.1 shows one Custom Scaling row. Global stores `scale_mode=0` and
 `scale_global`. Otherwise each phone keeps `aa_scale` and `carplay_scale`. The index is 0..6 for 70%..130%.
+
+## Bluetooth Java sources
+
+`native/bluetooth/src/` holds the Java of the Bluetooth classes the package adds as a whole (`NemBoot`);
+`native/bluetooth/stubs/` has compile-only signatures of the stock and smali classes they call.
+`native/bluetooth/build.sh` compiles them (javac, d8 `--min-api 17`) and writes their smali, which goes into the
+patched Bluetooth tree the pack is made from.
 
 ## Tests
 
