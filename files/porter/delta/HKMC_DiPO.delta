@@ -407,7 +407,7 @@ A nemIdle()V 20
     :cond_ret
     return-void
 .end method
-A nemProfile()V 24
+A nemProfile()V 49
 .method public final nemProfile()V
     .registers 3
 
@@ -428,6 +428,31 @@ A nemProfile()V 24
     invoke-static {v0, v1}, Lcom/daudio/app/dipo/a/a;->i(Ljava/lang/String;Ljava/lang/String;)V
 
     invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemDisconnect()V
+
+    const/4 v0, 0x0
+
+    iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->wlcpClient:Z
+
+    :try_start
+    iget-object v0, p0, Lcom/daudio/app/dipo/e/b;->at:Lcom/daudio/app/dipo/service/DipoService;
+
+    if-eqz v0, :cond_ret
+
+    const-string v1, "phoneprojection"
+
+    invoke-virtual {v0, v1}, Landroid/content/ContextWrapper;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/phoneprojection/PPManager;
+
+    if-eqz v0, :cond_ret
+
+    const-string v1, ""
+
+    invoke-virtual {v0, v1}, Landroid/phoneprojection/PPManager;->setCPConnectedBTAddress(Ljava/lang/String;)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
 
     :cond_ret
     return-void

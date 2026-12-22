@@ -648,7 +648,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmservice/Wlcp$Spp.smali 522
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmservice/Wlcp$Spp.smali 637
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;
 .super Ljava/lang/Object;
 .source "Wlcp.java"
@@ -836,6 +836,42 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmser
 
     move-result-object v1
 
+    const/4 v5, 0x2
+
+    if-eqz v1, :cond_fb
+
+    invoke-virtual {v0, v1}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->as(Ljava/lang/String;)Landroid/bluetooth/BluetoothDevice;
+
+    move-result-object v3
+
+    if-eqz v3, :cond_fb
+
+    invoke-virtual {v0, v3}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->K(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v4
+
+    if-eq v4, v5, :cond_addr
+
+    invoke-virtual {v0, v3}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->L(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v4
+
+    if-eq v4, v5, :cond_addr
+
+    :cond_fb
+    invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->connectedApple(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)Landroid/bluetooth/BluetoothDevice;
+
+    move-result-object v3
+
+    if-eqz v3, :cond_nofb
+
+    invoke-virtual {v3}, Landroid/bluetooth/BluetoothDevice;->getAddress()Ljava/lang/String;
+
+    move-result-object v1
+
+    goto :cond_addr
+
+    :cond_nofb
     if-nez v1, :cond_addr
 
     return v2
@@ -1013,6 +1049,85 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmser
     return v6
 .end method
 
+
+# Fallback for profile switch: find a connected Apple device (vendor 0x4c) with HFP or A2DP up.
+.method private static connectedApple(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)Landroid/bluetooth/BluetoothDevice;
+    .registers 6
+
+    const/4 v0, 0x0
+
+    if-nez p0, :cond_go
+
+    return-object v0
+
+    :cond_go
+    const/4 v1, 0x2
+
+    :try_start
+    invoke-virtual {p0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmGetConnectedDevice1()Landroid/bluetooth/BluetoothDevice;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_d2
+
+    invoke-virtual {v2}, Landroid/bluetooth/BluetoothDevice;->getVendor()I
+
+    move-result v3
+
+    const/16 v4, 0x4c
+
+    if-ne v3, v4, :cond_d2
+
+    invoke-virtual {p0, v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->K(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v3
+
+    if-eq v3, v1, :cond_hit1
+
+    invoke-virtual {p0, v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->L(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v3
+
+    if-ne v3, v1, :cond_d2
+
+    :cond_hit1
+    return-object v2
+
+    :cond_d2
+    invoke-virtual {p0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmGetConnectedDevice2()Landroid/bluetooth/BluetoothDevice;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_ret
+
+    invoke-virtual {v2}, Landroid/bluetooth/BluetoothDevice;->getVendor()I
+
+    move-result v3
+
+    const/16 v4, 0x4c
+
+    if-ne v3, v4, :cond_ret
+
+    invoke-virtual {p0, v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->K(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v3
+
+    if-eq v3, v1, :cond_hit2
+
+    invoke-virtual {p0, v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->L(Landroid/bluetooth/BluetoothDevice;)I
+
+    move-result v3
+
+    if-ne v3, v1, :cond_ret
+
+    :cond_hit2
+    return-object v2
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
+
+    :cond_ret
+    return-object v0
+.end method
 
 # The built-in hotspot is on and has a complete ARP entry on wlan0: a client got an address from it. The phone's
 # Wi-Fi address is private, so this cannot tell which phone it is.
@@ -1418,7 +1533,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3886
+N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3956
 .class public final Lcom/broadcom/bt/service/btcmservice/Wlcp;
 .super Lcom/tcc/iap2/IIap2Listener$Stub;
 .source "Wlcp.java"
@@ -4359,10 +4474,11 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     return-void
 .end method
 
-# The driver profile changed: the last driver ending CarPlay on the HU no longer holds it back, and a media
-# reconnect still waiting would reach for the old profile's phone.
+# The driver profile changed: clear stale CarPlay state from the previous profile,
+# release PPManager's CarPlay address, ensure the SPP accept socket is listening,
+# and restart Wlcp$Spp so the new profile's iPhone can connect without a reboot.
 .method public static profile()V
-    .registers 2
+    .registers 4
 
     invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
 
@@ -4376,9 +4492,23 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sMediaGen:I
 
+    const/4 v0, 0x0
+
+    sput-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sHold:Z
+
+    sput-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sSpp:Z
+
+    sput-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sKeep:Z
+
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    sput-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sAuthTry:Z
+
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sReoffer:I
+
     sget-object v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sOff:Ljava/lang/String;
 
-    if-eqz v0, :cond_ret
+    if-eqz v0, :cond_noff
 
     const/4 v0, 0x0
 
@@ -4389,6 +4519,61 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     const-string v1, "driver profile changed: CarPlay no longer waits for its button"
 
     invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    :cond_noff
+    :try_start
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->inst()Lcom/broadcom/bt/service/btcmservice/Wlcp;
+
+    move-result-object v0
+
+    const/4 v1, 0x1
+
+    iput-boolean v1, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mClearQueue:Z
+
+    iget-object v1, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mCpAddr:Ljava/lang/String;
+
+    const/4 v2, 0x0
+
+    iput-object v2, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mCpAddr:Ljava/lang/String;
+
+    iget-object v2, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mCtx:Landroid/content/Context;
+
+    if-nez v2, :cond_ctx
+
+    iget-object v2, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mBtcm:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+
+    :cond_ctx
+    if-eqz v2, :cond_nopp
+
+    const-string v0, "phoneprojection"
+
+    invoke-virtual {v2, v0}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    check-cast v0, Landroid/phoneprojection/PPManager;
+
+    if-eqz v0, :cond_nopp
+
+    if-eqz v1, :cond_nodrop
+
+    invoke-static {v0, v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->dropOne(Landroid/phoneprojection/PPManager;Ljava/lang/String;)V
+
+    :cond_nodrop
+    const-string v1, ""
+
+    invoke-virtual {v0, v1}, Landroid/phoneprojection/PPManager;->setCPConnectedBTAddress(Ljava/lang/String;)V
+
+    :cond_nopp
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->nemListen()V
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->fresh()V
+
+    const-string v0, "profile switch"
+
+    invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
 
     :cond_ret
     return-void
@@ -30105,6 +30290,7 @@ D Lcom/broadcom/bt/service/btcmservice/t;
 R Landroid/bluetooth/BluetoothAdapter; getBondedDevices()Ljava/util/Set;
 R Landroid/bluetooth/BluetoothAdapter; getDefaultAdapter()Landroid/bluetooth/BluetoothAdapter;
 R Landroid/bluetooth/BluetoothDevice; getAddress()Ljava/lang/String;
+R Landroid/bluetooth/BluetoothDevice; getVendor()I
 R Landroid/content/BroadcastReceiver; <init>()V
 R Landroid/content/Context; bindService(Landroid/content/Intent;Landroid/content/ServiceConnection;I)Z
 R Landroid/content/Context; getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
@@ -30168,6 +30354,7 @@ R Landroid/os/SystemClock; elapsedRealtime()J
 R Landroid/phoneprojection/PPManager; getAAConnectedBTAddress()Ljava/lang/String;
 R Landroid/phoneprojection/PPManager; getCPConnectedBTAddress()Ljava/lang/String;
 R Landroid/phoneprojection/PPManager; sendDisconnectPPFromBT(Ljava/lang/String;Ljava/lang/String;)V
+R Landroid/phoneprojection/PPManager; setCPConnectedBTAddress(Ljava/lang/String;)V
 R Landroid/util/EventLog$Event; getData()Ljava/lang/Object;
 R Landroid/util/EventLog; readEvents([ILjava/util/Collection;)V
 R Landroid/util/EventLog; writeEvent(ILjava/lang/String;)I
@@ -30237,6 +30424,7 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; svc:Lcom/broadcom/bt/service/b
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; <init>(Z)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; apClient(Landroid/content/Context;)Z
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; check()Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; connectedApple(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)Landroid/bluetooth/BluetoothDevice;
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; fresh()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; kick()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; post(ZJ)V

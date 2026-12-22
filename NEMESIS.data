@@ -4,14 +4,14 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.24
+package-version=1.0.25
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 - Custom Scaling, 70% to 130%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="Turn off projection Wi-Fi AP on ignition off (ADM/DELAYMODE)"
+changelog="Release projection AP and reconnect CarPlay on profile switch"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -35,6 +35,10 @@ postuninstall=scripts/postun.sh
 ;   in NemAa.apDown() and restore it on ACC ON in NemAa.apUp() if client Wi-Fi is still off (fixes AP staying up after
 ;   engine off on EV6 and similar Gen5W builds, hmg_nemesis#304). Bluetooth treats ADM as onVehicleOff, and NemAa.carOff()
 ;   checks ADM as well as DELAYMODE+.
+; - Driver profile switch (PhoneProjection + Bluetooth + DiPO): disable the projection Wi-Fi AP on profile switch
+;   (NemAa.apDownProf() with apOffState=1 so ACC ON does not blindly re-enable it), restore it on demand via
+;   com.telechips.android.iap2.start (NemAa$ApRx) or wireless AA connect (NemAa.run()), clear stale Wlcp state and
+;   PPManager CarPlay address (Wlcp.profile, e/b.nemProfile), and fall back to a connected Apple device in Wlcp$Spp.
 ; - PhoneProjection: a profile switch (wireless/service/e.onUserSwitched) skips deleteAllDeviceInfo while a CarPlay
 ;   or Android Auto session is up (NemKey.live), so PP no longer forgets the phone that is still connected.
 ; - A profile switch also ends wireless CarPlay, as the factory Android Auto app ends its own session: PP sends
