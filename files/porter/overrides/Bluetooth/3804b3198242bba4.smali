@@ -18,7 +18,8 @@
 # @@ -75,4 +78,5 @@
 #  goto/16 :goto_a
 #  :sswitch_8d
-# +invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
+# +sget-object v0, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+# +invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOff(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
 #  invoke-static {}, Lcom/android/bluetooth/a;->w()Z
 #  move-result v0
 .method private ap(I)V
@@ -106,7 +107,8 @@ sget-object v0, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/ser
 invoke-virtual {v0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->dH()V
 goto/16 :goto_a
 :sswitch_98
-invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
+sget-object v0, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOff(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
 invoke-static {}, Lcom/android/bluetooth/a;->w()Z
 move-result v0
 if-eqz v0, :cond_a

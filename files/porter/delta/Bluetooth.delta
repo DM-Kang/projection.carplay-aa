@@ -6,8 +6,9 @@ sget-object v0, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/ser
 invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOff(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
 H 30 30 28 32 ab52343201c56516 1
 invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
-H 75 75 73 77 2bba8d14db4fee41 1
-invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
+H 75 75 73 77 2bba8d14db4fee41 2
+sget-object v0, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOff(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
 K e(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
 M b6969189274f9769 0 1
 H 37 37 35 39 d216ae3cda422477 2
