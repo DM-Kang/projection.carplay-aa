@@ -200,7 +200,7 @@ invoke-static {v4, v8}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/Strin
 const-string v8, "com.nemesis.carplay.IDLE"
 invoke-static {v8}, Lcom/tcc/iap2server/Iap2Service;->nemCpStatus(Ljava/lang/String;)V
 :np_cond_56
-A nemCpStatus(Ljava/lang/String;)V 25
+A nemCpStatus(Ljava/lang/String;)V 27
 .method private static nemCpStatus(Ljava/lang/String;)V
     .registers 4
 
@@ -219,7 +219,9 @@ A nemCpStatus(Ljava/lang/String;)V 25
 
     invoke-direct {v1, p0}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
 
-    invoke-virtual {v0, v1}, Landroid/content/Context;->sendBroadcast(Landroid/content/Intent;)V
+    sget-object v2, Landroid/os/UserHandle;->ALL:Landroid/os/UserHandle;
+
+    invoke-virtual {v0, v1, v2}, Landroid/content/Context;->sendBroadcastAsUser(Landroid/content/Intent;Landroid/os/UserHandle;)V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
 
@@ -257,7 +259,7 @@ E
 D Lcom/tcc/iap2server/Iap2Service$1;
 D Lcom/tcc/iap2server/Iap2Service;
 R Landroid/bluetooth/BluetoothDevice; getVendor()I
-R Landroid/content/Context; sendBroadcast(Landroid/content/Intent;)V
+R Landroid/content/Context; sendBroadcastAsUser(Landroid/content/Intent;Landroid/os/UserHandle;)V
 R Landroid/content/Intent; <init>(Ljava/lang/String;)V
 R Landroid/content/Intent; getAction()Ljava/lang/String;
 R Landroid/content/Intent; getIntExtra(Ljava/lang/String;I)I
@@ -267,6 +269,7 @@ R Landroid/content/IntentFilter; addAction(Ljava/lang/String;)V
 R Landroid/net/wifi/WifiConfiguration; SSID:Ljava/lang/String;
 R Landroid/net/wifi/WifiConfiguration; preSharedKey:Ljava/lang/String;
 R Landroid/os/Message; obtain(Landroid/os/Handler;III)Landroid/os/Message;
+R Landroid/os/UserHandle; ALL:Landroid/os/UserHandle;
 R Landroid/util/Log; e(Ljava/lang/String;Ljava/lang/String;)I
 R Landroid/util/Log; i(Ljava/lang/String;Ljava/lang/String;)I
 R Landroid/util/Log; w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I

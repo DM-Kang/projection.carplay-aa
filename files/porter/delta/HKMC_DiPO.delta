@@ -162,7 +162,7 @@ N Lcom/daudio/app/dipo/e/b$Rejoin; com/daudio/app/dipo/e/b$Rejoin.smali 163
     return-void
 .end method
 
-N Lcom/daudio/app/dipo/e/b$Wd; com/daudio/app/dipo/e/b$Wd.smali 76
+N Lcom/daudio/app/dipo/e/b$Wd; com/daudio/app/dipo/e/b$Wd.smali 78
 .class Lcom/daudio/app/dipo/e/b$Wd;
 .super Ljava/lang/Object;
 
@@ -233,13 +233,15 @@ N Lcom/daudio/app/dipo/e/b$Wd; com/daudio/app/dipo/e/b$Wd.smali 76
 
     invoke-direct {v2, v3}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
 
-    invoke-virtual {v0, v2}, Landroid/content/ContextWrapper;->sendBroadcast(Landroid/content/Intent;)V
+    sget-object v3, Landroid/os/UserHandle;->ALL:Landroid/os/UserHandle;
+
+    invoke-virtual {v0, v2, v3}, Landroid/content/ContextWrapper;->sendBroadcastAsUser(Landroid/content/Intent;Landroid/os/UserHandle;)V
 
     :cond_ret
     return-void
 .end method
 
-N Lcom/daudio/app/dipo/e/b$Re; com/daudio/app/dipo/e/b$Re.smali 79
+N Lcom/daudio/app/dipo/e/b$Re; com/daudio/app/dipo/e/b$Re.smali 81
 .class Lcom/daudio/app/dipo/e/b$Re;
 .super Ljava/lang/Object;
 
@@ -312,7 +314,9 @@ N Lcom/daudio/app/dipo/e/b$Re; com/daudio/app/dipo/e/b$Re.smali 79
 
     invoke-direct {v2, v3}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
 
-    invoke-virtual {v0, v2}, Landroid/content/ContextWrapper;->sendBroadcast(Landroid/content/Intent;)V
+    sget-object v3, Landroid/os/UserHandle;->ALL:Landroid/os/UserHandle;
+
+    invoke-virtual {v0, v2, v3}, Landroid/content/ContextWrapper;->sendBroadcastAsUser(Landroid/content/Intent;Landroid/os/UserHandle;)V
     :try_end
     .catch Ljava/lang/Throwable; {:try_start .. :try_end} :cond_ret
 
@@ -1893,7 +1897,7 @@ R Landroid/content/ComponentName; getClassName()Ljava/lang/String;
 R Landroid/content/ContextWrapper; getApplicationContext()Landroid/content/Context;
 R Landroid/content/ContextWrapper; getSystemService(Ljava/lang/String;)Ljava/lang/Object;
 R Landroid/content/ContextWrapper; registerReceiver(Landroid/content/BroadcastReceiver;Landroid/content/IntentFilter;)Landroid/content/Intent;
-R Landroid/content/ContextWrapper; sendBroadcast(Landroid/content/Intent;)V
+R Landroid/content/ContextWrapper; sendBroadcastAsUser(Landroid/content/Intent;Landroid/os/UserHandle;)V
 R Landroid/content/Intent; <init>(Ljava/lang/String;)V
 R Landroid/content/Intent; getAction()Ljava/lang/String;
 R Landroid/content/Intent; getComponent()Landroid/content/ComponentName;
@@ -1909,6 +1913,7 @@ R Landroid/os/Handler; postDelayed(Ljava/lang/Runnable;J)Z
 R Landroid/os/Handler; sendEmptyMessageDelayed(IJ)Z
 R Landroid/os/Looper; getMainLooper()Landroid/os/Looper;
 R Landroid/os/SystemClock; uptimeMillis()J
+R Landroid/os/UserHandle; ALL:Landroid/os/UserHandle;
 R Landroid/phoneprojection/PPManager; setCPConnectedBTAddress(Ljava/lang/String;)V
 R Landroid/util/EventLog$Event; getData()Ljava/lang/Object;
 R Landroid/util/EventLog; readEvents([ILjava/util/Collection;)V
