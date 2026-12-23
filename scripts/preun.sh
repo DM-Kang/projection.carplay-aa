@@ -29,8 +29,13 @@ if [ -n "$applied$marker" ] || [ -e "$ST/softap.md5" ] || [ -d "${EXTNET_IFDIR:-
     if [ -z "$restored" ]; then
         echo "could not restore the built-in projection network" >&2
         if [ -n "$applied" ]; then
-            # A partial restore invalidates the cache, but keep the evidence needed for a retry.
+            # A partial restore invalidates readiness. Keep the evidence needed for a retry.
             rm -f "$ST/softap.md5"
+            umask 077
+            if print -r -- 1 > "$ST/ext-applied" &&
+                    print -r -- 'external-unavailable restore' > "$ST/projection_net.tmp"; then
+                mv "$ST/projection_net.tmp" "$ST/projection_net"
+            fi
             exit 1
         fi
     fi

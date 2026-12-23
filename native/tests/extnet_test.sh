@@ -434,12 +434,12 @@ preun() { EPP_ROOT=$EPP $SH "$ROOT/scripts/preun.sh"; }
 rc=0
 out=$(PATH=$W/nosleep:$PATH FAKE_FAIL_NATIVE=1 preun 2>&1) || rc=$?
 check "preun.sh blocks removal after three failed restore attempts" '[ "$rc" = 1 ] && [ "$(grep -c "^native $" "$W/app.log")" = 3 ] && echo "$out" | grep -q "could not restore"'
-check "preun.sh preserves recovery evidence on failure" 'grep -qx "external tether old" "$EPP/state/projection_net"'
+check "preun.sh preserves recovery evidence on failure" 'grep -qx "external-unavailable restore" "$EPP/state/projection_net" && [ -f "$EPP/state/ext-applied" ]'
 : > "$W/app.log"
 rc=0
 out=$(EXTNET_EWF=$W/missing preun 2>&1) || rc=$?
 check "preun.sh blocks removal when the helper is missing" '[ "$rc" = 1 ] && [ ! -s "$W/app.log" ] && echo "$out" | grep -q "could not restore"'
-check "preun.sh preserves recovery evidence when the helper is missing" 'grep -qx "external tether old" "$EPP/state/projection_net"'
+check "preun.sh preserves recovery evidence when the helper is missing" 'grep -qx "external-unavailable restore" "$EPP/state/projection_net" && [ -f "$EPP/state/ext-applied" ]'
 preun
 check "preun.sh clears recovery state after a successful retry" 'grep -q "^native $" "$W/app.log" && [ -z "$(ls "$EPP/state")" ]'
 
