@@ -18,6 +18,7 @@ models=any
 depends=usb-handler@>=1.17.4,wireless.projection@>=2.0.10,!wireless.carplay.aa,!enhanced.projection@<=3.99
 preinstall=scripts/pre.sh
 postinstall=scripts/post.sh
+preuninstall=scripts/preun.sh
 postuninstall=scripts/postun.sh
 
 ; Enhanced Phone Projection 3.1.2 without its turn-by-turn edits (projection.turn-by-turn), plus:

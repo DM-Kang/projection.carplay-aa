@@ -42,13 +42,13 @@ With `External adapter` explicitly selected, a missing adapter or invalid adapte
 records `external-unavailable sync`. The service clears its temporary/cache files so a later check retries the
 sync, and these failures keep the retry marker and avoid an automatic native restore. Adapter/config status says
 settings were left unchanged; sync status says retrying because `extsync` may already have applied credentials
-before a later local state write fails. An `external <interface> <ssid>` marker is active only while that interface
-exists; a missing or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker
-with the normal external marker. Status reports only the interface name, never the SSID. In `Auto`, status
-reports an invalid external configuration when `tether` exists, and `ok` only after a sync has been
-recorded; before that it says waiting. A failed sync or native restore is shown as failed and tried again on the
-next check. Leaving external mode restores the native credentials, on cars without `wlan0` too. Uninstalling
-does the same, with three tries. Without an `external-ap` file, `Auto` ignores `tether`. This is not strict
+before a later local state write fails. The `external-pending` marker pauses EWF's built-in sync during that work.
+The service writes `external <interface> <ssid>` only after the helper and cache writes succeed. Status reports
+the interface as active when it exists and the committed credentials match the adapter's current configuration.
+A failed sync or native restore is shown as failed and tried again on the next check, even without `wlan0`.
+Before uninstalling, the package makes up to three native restore attempts. If external credentials may still
+be applied, a failed restore stops normal removal and preserves recovery state. A forced removal can proceed
+with that state left on disk. Without an `external-ap` file, `Auto` ignores `tether`. This is not strict
 External-only credential enforcement: `Auto` remains the fallback-friendly choice when the external hotspot may
 disappear.
 

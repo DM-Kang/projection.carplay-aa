@@ -49,9 +49,16 @@ marker=
 if [ -f "$ST/projection_net" ] && [ -r "$ST/projection_net" ]; then
     IFS= read -r marker < "$ST/projection_net"
 fi
-# back on the built-in network, but extnet.sh could not put its credentials back yet
+# Read the committed credentials without exposing them in status or spawning a process.
+ready=
+if [ "$valid" = 1 ] && [ "$marker" = "external tether $h" ] && [ -f "$ST/softap.md5" ] && [ -r "$ST/ext-ap.conf" ]; then
+    if { IFS= read -r ssid && IFS= read -r psk; } < "$ST/ext-ap.conf" &&
+            [ "$ssid" = "ssid=$h" ] && [ "$psk" = "psk=$p" ]; then
+        ready=1
+    fi
+fi
 back=
-[ "$marker" = "external-unavailable sync" ] && back=1
+[ "$marker" = "external-unavailable restore" ] && back=1
 case $m in
     1) if [ -n "$back" ]; then
            echo "bad Projection Network|Built-in: restoring its network failed; retrying"
@@ -63,6 +70,8 @@ case $m in
                echo "bad Projection Network|External hotspot configuration invalid; settings were left unchanged" ;;
            external-unavailable\ sync)
                echo "bad Projection Network|External synchronization failed; retrying" ;;
+           external-unavailable\ restore)
+               echo "bad Projection Network|Native network restore failed" ;;
            external-unavailable\ *)
                echo "bad Projection Network|External adapter unavailable; settings were left unchanged. The adapter package may need an update" ;;
            external\ *)
@@ -70,31 +79,30 @@ case $m in
                ext=${rest%% *}
                if [ -z "$ext" ] || [ "$rest" = "$ext" ]; then
                    echo "warn Projection Network|External adapter waiting for initial sync"
-               elif [ -d "$IFD/$ext" ]; then
+               elif [ ! -d "$IFD/$ext" ]; then
+                   echo "bad Projection Network|External adapter failed: $ext is absent; settings were left unchanged"
+               elif [ -n "$ready" ]; then
                    echo "ok Projection Network|External adapter active: $ext"
                else
-                   echo "bad Projection Network|External adapter failed: $ext is absent; settings were left unchanged"
+                   echo "warn Projection Network|External adapter waiting for initial sync"
                fi ;;
            *)
                echo "warn Projection Network|External adapter waiting for initial sync" ;;
        esac ;;
     *)
-        if [ -d "$IFD/wlan0" ] && [ -n "$back" ]; then
+        if [ -n "$back" ]; then
             echo "bad Projection Network|Auto: restoring the built-in network failed; retrying"
         elif [ -d "$IFD/wlan0" ]; then
             echo "ok Projection Network|Auto: built-in"
         elif [ -n "$ext" ]; then
             if [ $valid != 1 ]; then
                 echo "bad Projection Network|Auto: external adapter configuration invalid"
+            elif [ -n "$ready" ]; then
+                echo "ok Projection Network|Auto: external adapter (tether)"
+            elif [ "$marker" = "external-unavailable sync" ]; then
+                echo "bad Projection Network|Auto: external synchronization failed; retrying"
             else
-                case $marker in
-                    external\ tether\ *)
-                        echo "ok Projection Network|Auto: external adapter (tether)" ;;
-                    external-unavailable\ *)
-                        echo "bad Projection Network|Auto: external synchronization failed; retrying" ;;
-                    *)
-                        echo "warn Projection Network|Auto: external adapter waiting for sync" ;;
-                esac
+                echo "warn Projection Network|Auto: external adapter waiting for sync"
             fi
         else
             echo "warn Projection Network|Auto: no Wi-Fi interface found. With a USB adapter, its package may need an update"

@@ -18,7 +18,7 @@ export APP_PROCESS=$W/app_process
 export EXTNET_EWF=$W/nemap.jar
 mkdir -p "$EXTNET_ROOT/data/nemesis/epp/state" "$EXTNET_IFDIR"
 
-printf '#!/bin/sh\necho "$3 $4" >> %s/app.log\n[ "$3" = extsync ] && ! grep -Eq "^external [^ ]+ " "%s/root/data/nemesis/epp/state/projection_net" && { echo "active marker missing"; exit 1; }\n[ -n "$FAKE_FAIL_NATIVE" ] && [ "$3" = native ] && { echo "native fail"; exit 1; }\n[ -n "$FAKE_FAIL" ] && { echo "boom"; exit 1; }\necho "projection network set"\nexit 0\n' "$W" "$W" > "$APP_PROCESS"
+printf '#!/bin/sh\necho "$3 $4" >> %s/app.log\n[ "$3" = extsync ] && ! grep -qx "external-pending" "%s/root/data/nemesis/epp/state/projection_net" && { echo "pending marker missing"; exit 1; }\n[ -n "$FAKE_FAIL_NATIVE" ] && [ "$3" = native ] && { echo "native fail"; exit 1; }\n[ -n "$FAKE_FAIL" ] && { echo "boom"; exit 1; }\necho "projection network set"\nexit 0\n' "$W" "$W" > "$APP_PROCESS"
 chmod +x "$APP_PROCESS"
 : > "$EXTNET_EWF"
 
@@ -45,6 +45,25 @@ check "Auto: the state file has the hotspot credentials" 'grep -qx "ssid=MyHotsp
 check "Auto: the status line names the interface" 'grep -q "^external tether MyHotspot$" "$STATE/projection_net"'
 run
 check "Auto: an unchanged config is not synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 1 ]'
+
+# Status follows the committed credentials, even before the service notices a rotation.
+printf 'connection=tether\nhotspot=MyHotspot\npassword=87654321\n' > "$APCONF"
+check "Auto: changed password is waiting for sync" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|Auto: external adapter waiting for sync"'
+echo 'projection_net=2' > "$SETTINGS"
+check "External: changed password is waiting for sync" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|External adapter waiting for initial sync"'
+run
+check "External: rotated password was committed" 'grep -qx "psk=87654321" "$STATE/ext-ap.conf" && $SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter active: tether"'
+
+# An interrupted first sync leaves a pending marker and no committed cache.
+reset
+mkdir "$EXTNET_IFDIR/tether"
+echo "external-pending" > "$STATE/projection_net"
+echo 1 > "$STATE/ext-applied"
+check "Auto: interrupted sync is still pending" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|Auto: external adapter waiting for sync"'
+echo 'projection_net=2' > "$SETTINGS"
+check "External: interrupted sync is still pending" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|External adapter waiting for initial sync"'
+run
+check "External: the next check completes an interrupted sync" 'grep -qx "external tether MyHotspot" "$STATE/projection_net" && [ -f "$STATE/softap.md5" ]'
 
 reset
 mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
@@ -213,7 +232,7 @@ for old in no yes; do
     run
     echo 'projection_net=1' > "$SETTINGS"
     FAKE_FAIL_NATIVE=1 run
-    check "adapter gone, Built-in picked, restore failing (old state: $old): kept for a retry" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ]'
+    check "adapter gone, Built-in picked, restore failing (old state: $old): kept for a retry" '[ "$(cat "$STATE/projection_net")" = "external-unavailable restore" ]'
     check "status: adapter gone, restore failing (old state: $old)" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Built-in: restoring its network failed; retrying"'
     run
     check "adapter gone, Built-in picked (old state: $old): restored on the next check" '[ "$(grep -c "^native $" "$W/app.log")" = 2 ] && [ -z "$(ls "$STATE")" ]'
@@ -363,10 +382,12 @@ run
 mkdir "$EXTNET_IFDIR/wlan0"
 echo 'projection_net=1' > "$SETTINGS"
 FAKE_FAIL_NATIVE=1 run
-check "native restore failure keeps the state and a retry marker" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ] && [ -e "$STATE/ext-ap.conf" ]'
+check "native restore failure keeps the state and a retry marker" '[ "$(cat "$STATE/projection_net")" = "external-unavailable restore" ] && [ -e "$STATE/ext-ap.conf" ]'
 check "status: Built-in shows the failed restore" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Built-in: restoring its network failed; retrying"'
 echo 'projection_net=0' > "$SETTINGS"
 check "status: Auto built-in shows the failed restore" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Auto: restoring the built-in network failed; retrying"'
+rmdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
+check "status: Auto reports failed restore even after both interfaces are gone" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Auto: restoring the built-in network failed; retrying"'
 mv "$EXTNET_EWF" "$W/nemap.off"
 EXTNET_EWF=$W/none run
 check "no EWF jar: the state is kept, not taken for restored" '[ -e "$STATE/ext-ap.conf" ]'
@@ -383,33 +404,44 @@ echo "external tether old" > "$EPP/state/projection_net"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"
 echo "oldhash" > "$EPP/state/softap.md5"
 : > "$W/app.log"
-EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
-check "postun.sh removes the switch and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/switches/carplay_scale" ] && [ ! -e "$EPP/switches/aa_scale" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ]'
-check "postun.sh restores the native credentials" 'grep -q "^native $" "$W/app.log"'
+EPP_ROOT=$EPP $SH "$ROOT/scripts/preun.sh"
+EPP_ROOT=$EPP $SH "$ROOT/scripts/postun.sh"
+check "uninstall removes the switches and state" '[ ! -e "$EPP/switches/projection_net" ] && [ ! -e "$EPP/switches/carplay_scale" ] && [ ! -e "$EPP/switches/aa_scale" ] && [ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ]'
+check "preun.sh restores the native credentials" 'grep -q "^native $" "$W/app.log"'
 echo "external-unavailable sync" > "$EPP/state/projection_net"
 echo "temporary" > "$EPP/state/projection_net.tmp"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"
 : > "$W/app.log"
-EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
-check "postun.sh removes an External failure marker and its temporary file" '[ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/projection_net.tmp" ] && [ ! -e "$EPP/state/ext-ap.conf" ]'
-check "postun.sh restores native after an External failure" 'grep -q "^native $" "$W/app.log"'
+EPP_ROOT=$EPP $SH "$ROOT/scripts/preun.sh"
+check "preun.sh removes an External failure marker and its temporary file" '[ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/projection_net.tmp" ] && [ ! -e "$EPP/state/ext-ap.conf" ]'
+check "preun.sh restores native after an External failure" 'grep -q "^native $" "$W/app.log"'
 rm -rf "$EXTNET_IFDIR"/*
 mkdir "$EXTNET_IFDIR/tether"
 echo "external tether old" > "$EPP/state/projection_net"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"
 echo "oldhash" > "$EPP/state/softap.md5"
 : > "$W/app.log"
-EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
-check "postun.sh without wlan0 removes state and restores native" '[ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ] && grep -q "^native $" "$W/app.log"'
+EPP_ROOT=$EPP $SH "$ROOT/scripts/preun.sh"
+check "preun.sh without wlan0 removes state and restores native" '[ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ] && grep -q "^native $" "$W/app.log"'
 : > "$W/app.log"
-EPP_ROOT=$EPP APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
-check "postun.sh, no wlan0 and external never used: the credentials are not touched" '[ ! -s "$W/app.log" ]'
+EPP_ROOT=$EPP $SH "$ROOT/scripts/preun.sh"
+check "preun.sh, no wlan0 and external never used: the credentials are not touched" '[ ! -s "$W/app.log" ]'
 echo "external tether old" > "$EPP/state/projection_net"
 mkdir "$W/nosleep"
 printf '#!/bin/sh\nexit 0\n' > "$W/nosleep/sleep"
 chmod +x "$W/nosleep/sleep"
-out=$(PATH=$W/nosleep:$PATH FAKE_FAIL_NATIVE=1 EPP_ROOT=$EPP APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh")
-check "postun.sh, restore failing: three tries, and it says so" '[ "$(grep -c "^native $" "$W/app.log")" = 3 ] && echo "$out" | grep -q "could not restore"'
+preun() { EPP_ROOT=$EPP $SH "$ROOT/scripts/preun.sh"; }
+rc=0
+out=$(PATH=$W/nosleep:$PATH FAKE_FAIL_NATIVE=1 preun 2>&1) || rc=$?
+check "preun.sh blocks removal after three failed restore attempts" '[ "$rc" = 1 ] && [ "$(grep -c "^native $" "$W/app.log")" = 3 ] && echo "$out" | grep -q "could not restore"'
+check "preun.sh preserves recovery evidence on failure" 'grep -qx "external tether old" "$EPP/state/projection_net"'
+: > "$W/app.log"
+rc=0
+out=$(EXTNET_EWF=$W/missing preun 2>&1) || rc=$?
+check "preun.sh blocks removal when the helper is missing" '[ "$rc" = 1 ] && [ ! -s "$W/app.log" ] && echo "$out" | grep -q "could not restore"'
+check "preun.sh preserves recovery evidence when the helper is missing" 'grep -qx "external tether old" "$EPP/state/projection_net"'
+preun
+check "preun.sh clears recovery state after a successful retry" 'grep -q "^native $" "$W/app.log" && [ -z "$(ls "$EPP/state")" ]'
 
 rm -rf "$EXTNET_IFDIR"/*
 mkdir -p "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"

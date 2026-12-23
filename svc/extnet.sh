@@ -90,10 +90,11 @@ leave_external() { # drop the cache, then let the native path take over; retried
     [ -e "$ST/projection_net" ] || [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/softap.md5" ] || [ -e "$ST/ext-applied" ] || return 0
     # never applied (External picked without an adapter): one try, as a marker left here stops EWF's own sync
     if restore_native || { [ ! -e "$ST/ext-applied" ] && [ ! -e "$ST/ext-ap.conf" ]; }; then
-        rm -f "$ST/projection_net" "$ST/ext-ap.conf" "$ST/softap.md5" "$ST/ext-applied"
+        rm -f "$ST/projection_net" "$ST/projection_net.tmp" "$ST/ext-ap.conf" "$ST/ext-ap.conf.tmp" "$ST/softap.md5" "$ST/ext-applied"
     else
-        # keep the state and a retry marker: a failed restore would otherwise leave stale external credentials
-        write_marker "external-unavailable sync"
+        # A restore can fail partway. Force a fresh sync if external mode is selected again.
+        rm -f "$ST/softap.md5"
+        write_marker "external-unavailable restore"
     fi
 }
 
@@ -157,7 +158,7 @@ once() {
 psk=$psk"
     cur=$(cat "$ST/ext-ap.conf" 2>/dev/null)
     hash=$(sum "$SOFTAP")
-    if [ "$cur" = "$new" ] && [ "$(cat "$ST/softap.md5" 2>/dev/null)" = "$hash" ]; then
+    if [ "$cur" = "$new" ] && [ -f "$ST/softap.md5" ] && [ "$(cat "$ST/softap.md5" 2>/dev/null)" = "$hash" ]; then
         write_marker "external $i $ssid" || external_failed sync
         return 0
     fi
@@ -166,12 +167,14 @@ psk=$psk"
     umask 077
     putline "$new" > "$ST/ext-ap.conf.tmp" || {
         external_failed sync; say1 "cannot write external hotspot cache"; return 0; }
-    # Write the marker before EWF's apsync can undo the sync. ext-applied stays until a restore has worked.
-    putline 1 > "$ST/ext-applied" && write_marker "external $i $ssid" || {
+    # EWF pauses apsync for any external* marker. Publish readiness only after committing the sync.
+    # ext-applied stays until a restore has worked, even if the helper was interrupted.
+    putline 1 > "$ST/ext-applied" && write_marker "external-pending" || {
         rm -f "$ST/ext-ap.conf.tmp"; external_failed sync; return 0; }
     if out=$(CLASSPATH=$EWF "$APP" /system/bin NemAp extsync "$ST/ext-ap.conf.tmp" 2>&1) \
             && mv "$ST/ext-ap.conf.tmp" "$ST/ext-ap.conf" \
-            && sum "$SOFTAP" > "$ST/softap.md5"; then
+            && sum "$SOFTAP" > "$ST/softap.md5" \
+            && write_marker "external $i $ssid"; then
         [ -n "$out" ] && say1 "$out"
     else
         # in Auto too: a restore here would undo and redo the network every 10 s, and hide the failure from the status
