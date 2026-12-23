@@ -5,7 +5,7 @@ H 11 11 9 13 3c5757d6aa9c0e4b 2
 sget-object v0, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 invoke-static {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOff(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
 H 30 30 28 32 ab52343201c56516 1
-invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
+invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onAccOn()V
 H 75 75 73 77 2bba8d14db4fee41 1
 invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
 K e(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;)V
@@ -1417,7 +1417,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3886
+N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 4006
 .class public final Lcom/broadcom/bt/service/btcmservice/Wlcp;
 .super Lcom/tcc/iap2/IIap2Listener$Stub;
 .source "Wlcp.java"
@@ -3664,6 +3664,126 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public static onAccOn()V
+    .registers 6
+
+    const/4 v0, 0x0
+
+    sput-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sCarOff:Z
+
+    const/4 v1, 0x0
+
+    sput-object v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sOff:Ljava/lang/String;
+
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sReoffer:I
+
+    sget v2, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    const/4 v3, 0x1
+
+    if-ne v2, v3, :cond_not_usb
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->fresh()V
+
+    return-void
+
+    :cond_not_usb
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->fresh()V
+
+    :try_start_ao
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->switching()Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
+    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sAaAt:J
+
+    const-wide/16 v2, 0x0
+
+    cmp-long v4, v0, v2
+
+    if-eqz v4, :cond_aa
+
+    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
+
+    move-result-wide v2
+
+    sub-long/2addr v2, v0
+
+    const-wide/32 v0, 0xea60
+
+    cmp-long v4, v2, v0
+
+    if-gez v4, :cond_aa
+
+    return-void
+
+    :cond_aa
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->inst()Lcom/broadcom/bt/service/btcmservice/Wlcp;
+
+    move-result-object v0
+
+    iget-object v1, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mCpAddr:Ljava/lang/String;
+
+    if-eqz v1, :cond_ret
+
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->held(Ljava/lang/String;)Z
+
+    move-result v2
+
+    if-nez v2, :cond_ret
+
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->cpSpp(Ljava/lang/String;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_ret
+
+    iget-object v2, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mBtcm:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+
+    if-eqz v2, :cond_offer
+
+    invoke-virtual {v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->dK()Z
+
+    move-result v2
+
+    if-eqz v2, :cond_offer
+
+    return-void
+
+    :cond_offer
+    const-string v1, "WlcpBridge"
+
+    const-string v2, "vehicle on with CarPlay link up: offering CarPlay"
+
+    invoke-static {v1, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    const-string v1, "car on offer"
+
+    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
+
+    invoke-direct {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->triggerComp5()V
+    :try_end_ao
+    .catch Ljava/lang/Throwable; {:try_start_ao .. :try_end_ao} :catch_ao
+
+    return-void
+
+    :catch_ao
+    move-exception v0
+
+    const-string v1, "WlcpBridge"
+
+    const-string v2, "onAccOn"
+
+    invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
+
+    :cond_ret
+    return-void
 .end method
 
 .method public static onVehicleOn()V
@@ -30320,6 +30440,7 @@ R Lcom/broadcom/bt/service/btcmservice/Wlcp; mWriteFails:I
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; manual(Ljava/lang/String;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; mediaAfter(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;ZLjava/lang/String;I)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; noHf(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Ljava/lang/String;)Z
+R Lcom/broadcom/bt/service/btcmservice/Wlcp; onAccOn()V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; onFeed(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Lcom/broadcom/bt/service/btcmservice/J;Landroid/bluetooth/BluetoothDevice;[BI)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; onSppConnected(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Lcom/broadcom/bt/service/btcmservice/J;Landroid/bluetooth/BluetoothDevice;)V
 R Lcom/broadcom/bt/service/btcmservice/Wlcp; onSppStatus(Landroid/bluetooth/BluetoothDevice;I)V
