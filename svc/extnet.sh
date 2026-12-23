@@ -72,7 +72,7 @@ iface() { # m: I = the external interface when the selected mode uses one; 2 = i
 }
 
 restore_native() { # put the built-in AP's credentials back after external projection ends
-    [ -f "$EWF" ] || return 0
+    [ -f "$EWF" ] || return 1 # not restored: leave_external keeps the state for a later check
     CLASSPATH=$EWF "$APP" /system/bin NemAp native >/dev/null 2>&1
 }
 
@@ -102,6 +102,10 @@ write_marker() {
 
 external_failed() { # Explicit External avoids native restore; other modes keep the native path.
     [ "$M" = 2 ] || { leave_external; return 0; }
+    keep_failed "$1"
+}
+
+keep_failed() { # leave the credentials alone and say why; the next check tries again
     if [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/ext-ap.conf.tmp" ] || \
             [ -e "$ST/softap.md5" ] || [ -e "$ST/projection_net.tmp" ]; then
         rm -f "$ST/ext-ap.conf" "$ST/ext-ap.conf.tmp" "$ST/softap.md5" "$ST/projection_net.tmp"
@@ -156,8 +160,8 @@ psk=$psk"
             && sum "$SOFTAP" > "$ST/softap.md5"; then
         [ -n "$out" ] && say1 "$out"
     else
-        rm -f "$ST/ext-ap.conf.tmp"
-        external_failed sync
+        # in Auto too: a restore here would undo and redo the network every 10 s, and hide the failure from the status
+        keep_failed sync
         say1 "external sync failed: $out"
     fi
 }

@@ -156,6 +156,8 @@ mkdir "$EXTNET_IFDIR/tether"
 FAKE_FAIL=1 run || true
 check "NemAp failure: the state file is not kept" '[ ! -e "$STATE/ext-ap.conf" ]'
 check "NemAp failure: the retry marker is kept" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ]'
+check "NemAp failure in Auto: no native restore to undo and redo every check" '! grep -q "^native" "$W/app.log"'
+check "status: Auto sync failure is shown" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Auto: external synchronization failed; retrying"'
 FAKE_FAIL= run
 check "NemAp recovers on the next run" 'grep -q "^extsync " "$W/app.log" && [ -e "$STATE/ext-ap.conf" ]'
 
@@ -316,6 +318,13 @@ mkdir "$EXTNET_IFDIR/wlan0"
 echo 'projection_net=1' > "$SETTINGS"
 FAKE_FAIL_NATIVE=1 run
 check "native restore failure keeps the state and a retry marker" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ] && [ -e "$STATE/ext-ap.conf" ]'
+check "status: Built-in shows the failed restore" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Built-in: restoring its network failed; retrying"'
+echo 'projection_net=0' > "$SETTINGS"
+check "status: Auto built-in shows the failed restore" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Auto: restoring the built-in network failed; retrying"'
+mv "$EXTNET_EWF" "$W/nemap.off"
+EXTNET_EWF=$W/none run
+check "no EWF jar: the state is kept, not taken for restored" '[ -e "$STATE/ext-ap.conf" ]'
+mv "$W/nemap.off" "$EXTNET_EWF"
 FAKE_FAIL_NATIVE= run
 check "native restore retries and clears the state" 'grep -q "^native $" "$W/app.log" && [ -z "$(ls "$STATE")" ]'
 
@@ -346,6 +355,15 @@ echo "oldhash" > "$EPP/state/softap.md5"
 : > "$W/app.log"
 EPP_ROOT=$EPP EXTNET_IFDIR=$EXTNET_IFDIR APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
 check "postun.sh without wlan0 removes state and restores native" '[ ! -e "$EPP/state/projection_net" ] && [ ! -e "$EPP/state/ext-ap.conf" ] && [ ! -e "$EPP/state/softap.md5" ] && grep -q "^native $" "$W/app.log"'
+: > "$W/app.log"
+EPP_ROOT=$EPP APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh"
+check "postun.sh, external never used: the credentials are not touched" '[ ! -s "$W/app.log" ]'
+echo "external tether old" > "$EPP/state/projection_net"
+mkdir "$W/nosleep"
+printf '#!/bin/sh\nexit 0\n' > "$W/nosleep/sleep"
+chmod +x "$W/nosleep/sleep"
+out=$(PATH=$W/nosleep:$PATH FAKE_FAIL_NATIVE=1 EPP_ROOT=$EPP APP_PROCESS=$APP_PROCESS $SH "$ROOT/scripts/postun.sh")
+check "postun.sh, restore failing: three tries, and it says so" '[ "$(grep -c "^native $" "$W/app.log")" = 3 ] && echo "$out" | grep -q "could not restore"'
 
 rm -rf "$EXTNET_IFDIR"/*
 mkdir -p "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"

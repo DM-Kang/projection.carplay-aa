@@ -43,9 +43,9 @@ before a later local state write fails. An `external <interface> <ssid>` marker 
 exists; a missing or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker
 with the normal external marker. Status reports only the interface name, never the SSID. In `Auto`, status
 reports invalid or missing external configuration when `tether` exists, and `ok` only after a sync has been
-recorded; before that it says waiting, and a failed sync or native restore keeps a retry marker so the next
-check tries again. Leaving external mode or uninstalling restores the native credentials even on tether-only
-cars without `wlan0`; the restore is best-effort and is retried until it succeeds. This is not strict
+recorded; before that it says waiting. A failed sync or native restore is shown as failed and tried again on the
+next check. Leaving external mode restores the native credentials, on cars without `wlan0` too. Uninstalling
+does the same if external mode was in use, with three tries. This is not strict
 External-only credential enforcement: `Auto` remains the fallback-friendly choice when the external hotspot may
 disappear.
 

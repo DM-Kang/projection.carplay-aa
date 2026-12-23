@@ -49,8 +49,15 @@ marker=
 if [ -f "$ST/projection_net" ] && [ -r "$ST/projection_net" ]; then
     IFS= read -r marker < "$ST/projection_net"
 fi
+# back on the built-in network, but extnet.sh could not put its credentials back yet
+back=
+[ "$marker" = "external-unavailable sync" ] && back=1
 case $m in
-    1) echo "ok Projection Network|Built-in" ;;
+    1) if [ -n "$back" ]; then
+           echo "bad Projection Network|Built-in: restoring its network failed; retrying"
+       else
+           echo "ok Projection Network|Built-in"
+       fi ;;
     2) case $marker in
            external-unavailable\ config)
                echo "bad Projection Network|External hotspot configuration invalid; settings were left unchanged" ;;
@@ -72,7 +79,9 @@ case $m in
                echo "warn Projection Network|External adapter waiting for initial sync" ;;
        esac ;;
     *)
-        if [ -d "$IFD/wlan0" ]; then
+        if [ -d "$IFD/wlan0" ] && [ -n "$back" ]; then
+            echo "bad Projection Network|Auto: restoring the built-in network failed; retrying"
+        elif [ -d "$IFD/wlan0" ]; then
             echo "ok Projection Network|Auto: built-in"
         elif [ -n "$ext" ]; then
             if [ $valid != 1 ]; then
