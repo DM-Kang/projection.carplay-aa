@@ -4,14 +4,14 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.23
+package-version=1.0.24
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 - Custom Scaling, 70% to 130%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="Wireless CarPlay shows the playing song on the car"
+changelog="External USB Wi-Fi uses tether and the external-ap file"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -94,7 +94,9 @@ postuninstall=scripts/postun.sh
 ;   charger field 2 with power above 50 kW; for projection.ev-routing. The bridge keeps that in one word of a new zero page of the
 ;   receiver's writable segment. The tool in this package doesn't apply recv; bin/livepatch here is the build before this change.
 ; Native sources: native/converter.c, native/livepatch/.
-; Keep ConnectivitySSID/PSK equal to the external USB hotspot's when projection_net selects it. Option A:
+; Keep ConnectivitySSID/PSK equal to the external adapter's when projection_net selects it. The adapter
+; creates interface tether (the name the car treats as Wi-Fi) and writes /data/nemesis/epp/external-ap
+; (root-owned 0600: connection=tether, hotspot=<hotspot name>, password=<WPA2 passphrase>). Option A:
 ; iAP2 keeps reading WifiManager; this only changes the projection credentials, not the owner's hotspot.
 [service.0]
 name=extnet

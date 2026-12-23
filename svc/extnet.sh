@@ -15,8 +15,7 @@ EWF=${EXTNET_EWF:-}
 done
 IFD=${EXTNET_IFDIR:-/sys/class/net}
 SOFTAP=$R/data/misc/wifi/softap.conf
-CONF1=$R/data/nemesis/apps/usbwifi.hotspot/config/hotspot.conf
-CONF2=$R/data/nemesis/packages/usbwifi.hotspot/config/hotspot.conf
+AP_FILE=$R/data/nemesis/epp/external-ap
 
 # one line as it is: mksh's echo would turn a backslash in a PSK into an escape
 putline() { print -r -- "$1"; }
@@ -47,37 +46,33 @@ mode() { # M = the switch: 0 Auto, 1 Built-in, 2 External adapter
     case $V in 1|2) M=$V ;; *) M=0 ;; esac
 }
 
-conf() {
-    if [ -f "$CONF1" ]; then echo "$CONF1"
-    elif [ -f "$CONF2" ]; then echo "$CONF2"
-    fi
-}
-
-unquote() {
+unquote() { # U = the value without one pair of surrounding quotes
     local v=$1
     case $v in
         \"*\") v=${v#\"}; v=${v%\"} ;;
         \'*\') v=${v#\'}; v=${v%\'} ;;
     esac
-    putline "$v"
+    U=$v
 }
 
-iface() { # m: I = the external interface when the selected mode uses one
-    local i
+iface() { # m: I = the external interface when the selected mode uses one; 2 = invalid connection
+    local c
     I=
-    case $1 in
-        1) return 1 ;;
-        2) for i in rtwlan0 rtwlan1; do
-               [ -d "$IFD/$i" ] && { I=$i; return 0; }
-           done
-           return 1 ;;
-    esac
+    [ "$1" = 1 ] && return 1
     # Auto: the built-in module wins when it is there; the EPP switch overrides it
-    [ -d "$IFD/wlan0" ] && return 1
-    for i in rtwlan0 rtwlan1; do
-        [ -d "$IFD/$i" ] && { I=$i; return 0; }
-    done
-    return 1
+    [ "$1" != 2 ] && [ -d "$IFD/wlan0" ] && return 1
+    c=tether
+    if [ -f "$AP_FILE" ]; then
+        kv connection "$AP_FILE"
+        unquote "$V"
+        c=$U
+        case $c in
+            ''|*[!A-Za-z0-9_-]*) return 2 ;;
+        esac
+    fi
+    [ -d "$IFD/$c" ] || return 1
+    I=$c
+    return 0
 }
 
 restore_native() { # put the built-in AP's credentials back after external projection ends
@@ -121,20 +116,24 @@ external_failed() { # Explicit External avoids native restore; other modes keep 
 }
 
 once() {
-    local i f ssid psk cur new out hash
+    local i f ssid psk cur new out hash rc
     mode
-    iface "$M" || { external_failed adapter; return 0; }
+    iface "$M"; rc=$?
+    if [ "$rc" = 2 ]; then
+        external_failed config; say1 "invalid external hotspot config"; return 0
+    elif [ "$rc" != 0 ]; then
+        external_failed adapter; return 0
+    fi
     i=$I
-    f=$(conf)
+    f=$AP_FILE
     [ -f "$f" ] || { external_failed config; say1 "no external hotspot config"; return 0; }
     [ -f "$EWF" ] || { external_failed config; say1 "no EWF nemap.jar"; return 0; }
-    kv WIFI_MODE "$f"
-    [ "$(unquote "$V")" = ap ] || {
-        external_failed config; say1 "external hotspot is not in AP mode"; return 0; }
-    kv AP_SSID "$f"
-    ssid=$(unquote "$V")
-    kv AP_PASS "$f"
-    psk=$(unquote "$V")
+    kv hotspot "$f"
+    unquote "$V"
+    ssid=$U
+    kv password "$f"
+    unquote "$V"
+    psk=$U
     if [ -z "$ssid" ] || [ ${#psk} -lt 8 ]; then
         external_failed config
         say1 "external hotspot is not WPA2: ssid=${ssid:-<empty>}"

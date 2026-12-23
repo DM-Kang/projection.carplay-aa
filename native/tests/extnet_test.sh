@@ -15,22 +15,20 @@ export EXTNET_ROOT=$W/root
 export EXTNET_IFDIR=$W/net
 export APP_PROCESS=$W/app_process
 export EXTNET_EWF=$W/nemap.jar
-mkdir -p "$EXTNET_ROOT/data/nemesis/epp/state" \
-    "$EXTNET_ROOT/data/nemesis/apps/usbwifi.hotspot/config" \
-    "$EXTNET_IFDIR"
+mkdir -p "$EXTNET_ROOT/data/nemesis/epp/state" "$EXTNET_IFDIR"
 
 printf '#!/bin/sh\necho "$3 $4" >> %s/app.log\n[ "$3" = extsync ] && ! grep -Eq "^external [^ ]+ " "%s/root/data/nemesis/epp/state/projection_net" && { echo "active marker missing"; exit 1; }\n[ -n "$FAKE_FAIL" ] && { echo "boom"; exit 1; }\necho "projection network set"\nexit 0\n' "$W" "$W" > "$APP_PROCESS"
 chmod +x "$APP_PROCESS"
 : > "$EXTNET_EWF"
 
-CONF=$EXTNET_ROOT/data/nemesis/apps/usbwifi.hotspot/config/hotspot.conf
+APCONF=$EXTNET_ROOT/data/nemesis/epp/external-ap
 SETTINGS=$EXTNET_ROOT/data/nemesis/epp/settings
 STATE=$EXTNET_ROOT/data/nemesis/epp/state
 
 reset() {
     rm -rf "$STATE" "$EXTNET_IFDIR"/* "$W/app.log"
     mkdir -p "$STATE" "$EXTNET_IFDIR"
-    printf 'WIFI_MODE=ap\nAP_SSID=HKG_USB_Hotspot\nAP_PASS=12345678\n' > "$CONF"
+    printf 'connection=tether\nhotspot=MyHotspot\npassword=12345678\n' > "$APCONF"
     echo 'projection_net=0' > "$SETTINGS"
 }
 
@@ -39,16 +37,16 @@ check() { if eval "$2"; then echo "ok: $1"; else echo "FAIL: $1"; fail=1; fi; }
 fail=0
 
 reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/tether"
 run
-check "Auto: external rtwlan0 is synced" 'grep -q "^extsync " "$W/app.log"'
-check "Auto: the state file has the hotspot credentials" 'grep -qx "ssid=HKG_USB_Hotspot" "$STATE/ext-ap.conf" && grep -qx "psk=12345678" "$STATE/ext-ap.conf"'
-check "Auto: the status line names the interface" 'grep -q "^external rtwlan0 HKG_USB_Hotspot$" "$STATE/projection_net"'
+check "Auto: external tether is synced" 'grep -q "^extsync " "$W/app.log"'
+check "Auto: the state file has the hotspot credentials" 'grep -qx "ssid=MyHotspot" "$STATE/ext-ap.conf" && grep -qx "psk=12345678" "$STATE/ext-ap.conf"'
+check "Auto: the status line names the interface" 'grep -q "^external tether MyHotspot$" "$STATE/projection_net"'
 run
 check "Auto: an unchanged config is not synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 1 ]'
 
 reset
-mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
 run
 check "Auto: the built-in module wins when wlan0 exists" '[ ! -e "$W/app.log" ]'
 # the check every 10 s on such a car, with nothing cached: no rm (nor any other program)
@@ -60,18 +58,18 @@ PATH=$W/rmlog:$PATH run
 check "Auto, built-in module, nothing cached: no rm or mkdir" '[ ! -e "$W/rm.log" ] && [ ! -e "$W/mkdir.log" ]'
 
 reset
-mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
 echo 'projection_net=1' > "$SETTINGS"
-echo "external rtwlan0 old" > "$STATE/projection_net"
+echo "external tether old" > "$STATE/projection_net"
 run
 check "Built-in: the native credentials are restored" 'grep -q "^native $" "$W/app.log"'
 run
 check "Built-in: the restore runs once" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ]'
 
 reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/tether"
 echo 'projection_net=1' > "$SETTINGS"
-echo "external rtwlan0 old" > "$STATE/projection_net"
+echo "external tether old" > "$STATE/projection_net"
 run
 check "Built-in: no external sync" '[ ! -e "$W/app.log" ]'
 check "Built-in: the external marker is removed" '[ ! -e "$STATE/projection_net" ]'
@@ -79,22 +77,22 @@ check "Built-in: the external marker is removed" '[ ! -e "$STATE/projection_net"
 reset
 mkdir "$EXTNET_IFDIR/wlan0"
 echo 'projection_net=2' > "$SETTINGS"
-echo "external rtwlan0 old" > "$STATE/projection_net"
+echo "external tether old" > "$STATE/projection_net"
 echo "ssid=old" > "$STATE/ext-ap.conf"
 echo "oldhash" > "$STATE/softap.md5"
 echo "temporary" > "$STATE/ext-ap.conf.tmp"
 run
-check "External selected, no rtwlan0: no sync or native restore" '[ ! -e "$W/app.log" ]'
-check "External selected, no rtwlan0: adapter failure is retained" '[ "$(cat "$STATE/projection_net")" = "external-unavailable adapter" ]'
-check "External selected, no rtwlan0: stale cache is cleared" '[ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/ext-ap.conf.tmp" ] && [ ! -e "$STATE/softap.md5" ]'
+check "External selected, no tether: no sync or native restore" '[ ! -e "$W/app.log" ]'
+check "External selected, no tether: adapter failure is retained" '[ "$(cat "$STATE/projection_net")" = "external-unavailable adapter" ]'
+check "External selected, no tether: stale cache is cleared" '[ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/ext-ap.conf.tmp" ] && [ ! -e "$STATE/softap.md5" ]'
 inode=$(stat -c %i "$STATE/projection_net")
 PATH=$W/rmlog:$PATH run
 check "External repeated failure does not rewrite an unchanged marker" '[ "$(stat -c %i "$STATE/projection_net")" = "$inode" ]'
 check "External repeated failure spawns no rm or mkdir" '[ ! -e "$W/rm.log" ] && [ ! -e "$W/mkdir.log" ]'
 check "status: External adapter failure says settings were left unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External adapter unavailable; settings were left unchanged"'
-mkdir "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/tether"
 run
-check "External recovery replaces the failure marker and syncs" 'grep -q "^extsync " "$W/app.log" && grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && ! grep -q "^native" "$W/app.log"'
+check "External recovery replaces the failure marker and syncs" 'grep -q "^extsync " "$W/app.log" && grep -qx "external tether MyHotspot" "$STATE/projection_net" && ! grep -q "^native" "$W/app.log"'
 
 reset
 mkdir "$EXTNET_IFDIR/wlan0"
@@ -116,29 +114,29 @@ run
 check "Auto after External failure does not restore native again" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ]'
 
 reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/tether"
 echo 'projection_net=2' > "$SETTINGS"
 run
 check "External selected: sync even with wlan0 absent" 'grep -q "^extsync " "$W/app.log"'
 
 # built-in Wi-Fi and a USB adapter both there (a car with wlan0, a stick for the external hotspot): the switch decides
 reset
-mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
 echo 'projection_net=2' > "$SETTINGS"
 run
-check "Built-in and adapter, External selected: the adapter is synced" 'grep -q "^extsync " "$W/app.log" && grep -q "^external rtwlan0 HKG_USB_Hotspot$" "$STATE/projection_net"'
-check "status: External active reports only the marker interface" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter active: rtwlan0"'
-check "status: External active omits the SSID" '! $SH "$ROOT/bin/extnet-status.sh" | grep -q "HKG_USB_Hotspot"'
+check "Built-in and adapter, External selected: the adapter is synced" 'grep -q "^extsync " "$W/app.log" && grep -q "^external tether MyHotspot$" "$STATE/projection_net"'
+check "status: External active reports only the marker interface" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter active: tether"'
+check "status: External active omits the SSID" '! $SH "$ROOT/bin/extnet-status.sh" | grep -q "MyHotspot"'
 # a valid cache repairs a missing or wrong marker without rerunning extsync
 rm "$STATE/projection_net"
 run
-check "External valid cache recreates a missing marker without syncing" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
+check "External valid cache recreates a missing marker without syncing" 'grep -qx "external tether MyHotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
 echo "external-unavailable sync" > "$STATE/projection_net"
 run
-check "External valid cache replaces a failure marker without syncing" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
-echo "external rtwlan9 Wrong_SSID" > "$STATE/projection_net"
+check "External valid cache replaces a failure marker without syncing" 'grep -qx "external tether MyHotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
+echo "external other9 Wrong_SSID" > "$STATE/projection_net"
 run
-check "External valid cache repairs a garbage marker without syncing" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
+check "External valid cache repairs a garbage marker without syncing" 'grep -qx "external tether MyHotspot" "$STATE/projection_net" && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ] && ! grep -q "^native" "$W/app.log"'
 run
 check "Built-in and adapter, External selected: not synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 1 ]'
 echo 'projection_net=0' > "$SETTINGS"
@@ -151,34 +149,34 @@ run
 check "Built-in and adapter, External again: synced again" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ]'
 
 reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
-printf 'WIFI_MODE=sta\nAP_SSID=HKG_USB_Hotspot\nAP_PASS=12345678\n' > "$CONF"
+mkdir "$EXTNET_IFDIR/tether2"
+echo 'projection_net=2' > "$SETTINGS"
+printf 'connection=tether2\nhotspot=MyHotspot\npassword=12345678\n' > "$APCONF"
 run
-check "STA mode: no sync" '[ ! -e "$W/app.log" ]'
+check "Custom valid connection interface is synced" 'grep -q "^extsync " "$W/app.log" && grep -qx "external tether2 MyHotspot" "$STATE/projection_net" && grep -qx "ssid=MyHotspot" "$STATE/ext-ap.conf"'
+check "status: custom connection interface is reported active" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter active: tether2"'
 
 reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
-printf 'WIFI_MODE=ap\nAP_SSID=HKG_USB_Hotspot\nAP_PASS=short\n' > "$CONF"
-out=$(run)
-check "short PSK: no sync and a log line" '[ ! -e "$W/app.log" ] && echo "$out" | grep -q "not WPA2"'
-
-reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/tether"
 FAKE_FAIL=1 run || true
 check "NemAp failure: the state file is not kept" '[ ! -e "$STATE/ext-ap.conf" ]'
 check "NemAp failure: the marker is removed" '[ ! -e "$STATE/projection_net" ]'
 FAKE_FAIL= run
 check "NemAp recovers on the next run" 'grep -q "^extsync " "$W/app.log" && [ -e "$STATE/ext-ap.conf" ]'
 
-for kind in missing sta psk ewf; do
+for kind in missing noconn emptyconn badslash badtether1 nohot short ewf; do
     reset
-    mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
+    mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
     echo 'projection_net=2' > "$SETTINGS"
-    echo "external rtwlan0 old" > "$STATE/projection_net"
+    echo "external tether old" > "$STATE/projection_net"
     case $kind in
-        missing) rm "$CONF" ;;
-        sta) printf 'WIFI_MODE=sta\nAP_SSID=HKG_USB_Hotspot\nAP_PASS=12345678\n' > "$CONF" ;;
-        psk) printf 'WIFI_MODE=ap\nAP_SSID=HKG_USB_Hotspot\nAP_PASS=short\n' > "$CONF" ;;
+        missing) rm "$APCONF" ;;
+        noconn) printf 'hotspot=MyHotspot\npassword=12345678\n' > "$APCONF" ;;
+        emptyconn) printf 'connection=\nhotspot=MyHotspot\npassword=12345678\n' > "$APCONF" ;;
+        badslash) printf 'connection=bad/name\nhotspot=MyHotspot\npassword=12345678\n' > "$APCONF" ;;
+        badtether1) printf 'connection=tether/1\nhotspot=MyHotspot\npassword=12345678\n' > "$APCONF" ;;
+        nohot) printf 'connection=tether\npassword=12345678\n' > "$APCONF" ;;
+        short) printf 'connection=tether\nhotspot=MyHotspot\npassword=short\n' > "$APCONF" ;;
         ewf) mv "$EXTNET_EWF" "$W/nemap.off" ;;
     esac
     run
@@ -189,31 +187,31 @@ done
 check "status: External config failure has a fixed message" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External hotspot configuration invalid; settings were left unchanged"'
 
 reset
-mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
 echo 'projection_net=2' > "$SETTINGS"
 FAKE_FAIL=1 run || true
 check "External sync failure: marker and no native restore" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ] && grep -q "^extsync " "$W/app.log" && ! grep -q "^native" "$W/app.log"'
 check "External sync failure: cache is cleared" '[ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/ext-ap.conf.tmp" ] && [ ! -e "$STATE/softap.md5" ]'
 check "status: External sync failure is retrying without an unchanged claim" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External synchronization failed; retrying"'
 FAKE_FAIL= run
-check "External sync recovery: normal marker and fresh sync" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ] && grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ -e "$STATE/ext-ap.conf" ]'
+check "External sync recovery: normal marker and fresh sync" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ] && grep -qx "external tether MyHotspot" "$STATE/projection_net" && [ -e "$STATE/ext-ap.conf" ]'
 
 reset
-mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
 echo 'projection_net=2' > "$SETTINGS"
 mkdir "$STATE/ext-ap.conf.tmp"
 run
 rmdir "$STATE/ext-ap.conf.tmp"
 check "External local state failure: sync marker and no native restore" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ] && [ ! -e "$W/app.log" ]'
 run
-check "External local state recovery: normal marker" 'grep -qx "external rtwlan0 HKG_USB_Hotspot" "$STATE/projection_net" && [ -e "$STATE/ext-ap.conf" ]'
+check "External local state recovery: normal marker" 'grep -qx "external tether MyHotspot" "$STATE/projection_net" && [ -e "$STATE/ext-ap.conf" ]'
 
 mkdir "$W/failmv"
 printf '#!/bin/sh\nexit 1\n' > "$W/failmv/mv"
 chmod +x "$W/failmv/mv"
 for mode in 2 0; do
     reset
-    mkdir "$EXTNET_IFDIR/rtwlan0"
+    mkdir "$EXTNET_IFDIR/tether"
     echo "projection_net=$mode" > "$SETTINGS"
     run
     echo "garbage marker" > "$STATE/projection_net"
@@ -228,7 +226,7 @@ done
 rm -rf "$W/failmv"
 
 reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/tether"
 run
 mkdir "$EXTNET_IFDIR/wlan0"
 echo 'projection_net=1' > "$SETTINGS"
@@ -240,7 +238,7 @@ run
 check "External after built-in: the sync runs again" '[ "$(grep -c "^extsync " "$W/app.log")" = 2 ]'
 
 reset
-mkdir "$EXTNET_IFDIR/rtwlan0"
+mkdir "$EXTNET_IFDIR/tether"
 run
 mkdir -p "$EXTNET_ROOT/data/misc/wifi"
 echo "softap changed" > "$EXTNET_ROOT/data/misc/wifi/softap.conf"
@@ -254,7 +252,7 @@ EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
 check "post.sh registers the projection_net switch" 'grep -qx "choices=Auto|Built-in|External adapter" "$EPP/switches/projection_net" && grep -qx "package=projection.carplay-aa" "$EPP/switches/projection_net"'
 check "post.sh registers both scale switches" 'grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/carplay_scale" && grep -qx "ui=scale" "$EPP/switches/carplay_scale" && grep -qx "role=apple" "$EPP/switches/carplay_scale" && grep -qx "default=3" "$EPP/switches/carplay_scale" && grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/aa_scale" && grep -qx "role=android" "$EPP/switches/aa_scale"'
 mkdir -p "$EPP/state" "$EXTNET_IFDIR/wlan0"
-echo "external rtwlan0 old" > "$EPP/state/projection_net"
+echo "external tether old" > "$EPP/state/projection_net"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"
 echo "oldhash" > "$EPP/state/softap.md5"
 : > "$W/app.log"
@@ -270,12 +268,12 @@ check "postun.sh removes an External failure marker and its temporary file" '[ !
 check "postun.sh restores native after an External failure" 'grep -q "^native $" "$W/app.log"'
 
 rm -rf "$EXTNET_IFDIR"/*
-mkdir -p "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/rtwlan1"
+mkdir -p "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
 echo 'projection_net=0' > "$SETTINGS"
 check "status: Auto built-in is unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|Auto: built-in"'
 rmdir "$EXTNET_IFDIR/wlan0"
-check "status: Auto external is unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|Auto: external adapter (rtwlan1)"'
-rmdir "$EXTNET_IFDIR/rtwlan1"
+check "status: Auto external is unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|Auto: external adapter (tether)"'
+rmdir "$EXTNET_IFDIR/tether"
 check "status: Auto without Wi-Fi is unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|Auto: no Wi-Fi interface found"'
 echo 'projection_net=1' > "$SETTINGS"
 check "status: Built-in is unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|Built-in"'
@@ -286,11 +284,11 @@ check "status: External missing marker is waiting" '$SH "$ROOT/bin/extnet-status
 mkdir "$STATE/projection_net"
 check "status: External unreadable marker is waiting" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|External adapter waiting for initial sync"'
 rmdir "$STATE/projection_net"
-mkdir -p "$EXTNET_IFDIR/rtwlan1"
-echo "external rtwlan1 HKG_USB_Hotspot" > "$STATE/projection_net"
-check "status: the last projection_net line wins and External is active" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter active: rtwlan1"'
-rmdir "$EXTNET_IFDIR/rtwlan1"
-check "status: an active marker with no interface is failed without exposing the SSID" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External adapter failed: rtwlan1 is absent; settings were left unchanged"'
+mkdir -p "$EXTNET_IFDIR/tether"
+echo "external tether MyHotspot" > "$STATE/projection_net"
+check "status: the last projection_net line wins and External is active" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "ok Projection Network|External adapter active: tether"'
+rmdir "$EXTNET_IFDIR/tether"
+check "status: an active marker with no interface is failed without exposing the SSID" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External adapter failed: tether is absent; settings were left unchanged"'
 
 # Commands the unit lacks are caught by projection-tools' ci/pkgcheck.py (every head-unit script, in CI).
 

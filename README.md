@@ -7,24 +7,37 @@ A [NEMESIS](https://github.com/xwtk/hmg_nemesis) package (`id=projection.carplay
 ## External USB Wi-Fi
 
 For cars without the factory Wi-Fi module, the package also accepts a hotspot from an external USB adapter. The
-`Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or `External adapter`.
-`Auto` uses the built-in module when `wlan0` exists and otherwise the external adapter's `rtwlan0`.
+adapter package creates an interface named `tether` (the name the car treats as Wi-Fi) and writes
+`/data/nemesis/epp/external-ap`, a root-owned `0600` file with one `key=value` per line:
 
-`svc/extnet.sh` reads the external hotspot's SSID and PSK from the HKG package's `hotspot.conf` and calls EWF's
-`NemAp extsync` (wireless.projection 2.0.7 or later). That copies them into the native `ConnectivitySSID` and
-`ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. It also updates the
-projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the owner's hotspot)
-is left alone.
+```
+connection=tether
+hotspot=<hotspot name>
+password=<WPA2 passphrase>
+```
 
-With `External adapter` explicitly selected, a missing adapter or invalid hotspot/EWF configuration records
+`/data/nemesis/epp` follows the Enhanced Phone Projection add-on guide conventions (`enhanced.projection`
+`ADDONS.md`); `external-ap` is the new NEMESIS-defined contract for this package. The adapter package removes the
+file when the adapter is gone. `connection` must be an interface name matching `[A-Za-z0-9_-]+`.
+
+The `Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or
+`External adapter`. `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`.
+
+`svc/extnet.sh` reads the external adapter's hotspot name and passphrase from `/data/nemesis/epp/external-ap`
+and calls EWF's `NemAp extsync` (wireless.projection 2.0.7 or later). That copies them into the native
+`ConnectivitySSID` and `ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. It
+also updates the projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the
+owner's hotspot) is left alone.
+
+With `External adapter` explicitly selected, a missing adapter or invalid adapter/EWF configuration records
 `external-unavailable adapter` or `external-unavailable config`; a local state-write or `NemAp extsync` failure
 records `external-unavailable sync`. The service clears its temporary/cache files so a later check retries the
 sync, and these failures avoid an automatic native restore. Adapter/config status says settings were left
 unchanged; sync status says retrying because `extsync` may already have applied credentials before a later local
 state write fails. An `external <interface> <ssid>` marker is active only while that interface exists; a missing
 or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker with the normal
-external marker. This is not strict External-only credential enforcement: `Auto` remains the fallback-friendly
-choice when the external hotspot may disappear.
+external marker. Status reports only the interface name, never the SSID. This is not strict External-only
+credential enforcement: `Auto` remains the fallback-friendly choice when the external hotspot may disappear.
 
 ## Wireless CarPlay connect log
 
@@ -59,7 +72,7 @@ patched Bluetooth tree the pack is made from.
 
 ## Tests
 
-`bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
+`bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external-ap/adapter and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
 `bash native/tests/scale_test.sh` checks the CarPlay width steps against the stock 0.67, including the packed smali.
 `bash native/tests/aa_test.sh` checks the Android Auto density steps against 240 dpi, including the packed smali.
 

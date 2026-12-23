@@ -8,10 +8,18 @@ m=
 [ -f "$S" ] && while IFS= read -r l || [ -n "$l" ]; do
     case $l in projection_net=*) m=${l#projection_net=} ;; esac
 done < "$S"
+c=
+F=$R/data/nemesis/epp/external-ap
+[ -f "$F" ] && while IFS= read -r l || [ -n "$l" ]; do
+    case $l in connection=*) c=${l#connection=} ;; esac
+done < "$F"
+case $c in
+    \"*\") c=${c#\"}; c=${c%\"} ;;
+    \'*\') c=${c#\'}; c=${c%\'} ;;
+esac
+case $c in ''|*[!A-Za-z0-9_-]*) c=tether ;; esac
 ext=
-for i in rtwlan0 rtwlan1; do
-    [ -d "$IFD/$i" ] && { ext=$i; break; }
-done
+[ -d "$IFD/$c" ] && ext=$c
 case $m in
     1) echo "ok Projection Network|Built-in" ;;
     2) marker=
