@@ -3,6 +3,11 @@ R=${EXTNET_ROOT:-}
 S=$R/data/nemesis/epp/settings
 ST=$R/data/nemesis/epp/state
 IFD=${EXTNET_IFDIR:-/sys/class/net}
+EWF=${EXTNET_EWF:-}
+[ -n "$EWF" ] || for f in "$R/data/nemesis/apps/wireless.projection/bin/nemap.jar" \
+    "$R/data/nemesis/packages/wireless.projection/bin/nemap.jar"; do
+    [ -f "$f" ] && { EWF=$f; break; }
+done
 # the last projection_net= line, read without external tools: the unit's toolbox has none
 m=
 [ -f "$S" ] && while IFS= read -r l || [ -n "$l" ]; do
@@ -33,19 +38,20 @@ if [ -f "$F" ]; then
         \"*\") p=${p#\"}; p=${p%\"} ;;
         \'*\') p=${p#\'}; p=${p%\'} ;;
     esac
-    if [ "$c" = tether ] && [ -n "$h" ] && [ ${#p} -ge 8 ]; then
+    # valid needs the config and the helper that applies it; otherwise Auto would look healthy while it cannot sync
+    if [ "$c" = tether ] && [ -n "$h" ] && [ ${#p} -ge 8 ] && [ -f "$EWF" ]; then
         valid=1
     fi
 fi
 ext=
 [ -d "$IFD/tether" ] && ext=tether
+marker=
+if [ -f "$ST/projection_net" ] && [ -r "$ST/projection_net" ]; then
+    IFS= read -r marker < "$ST/projection_net"
+fi
 case $m in
     1) echo "ok Projection Network|Built-in" ;;
-    2) marker=
-       if [ -f "$ST/projection_net" ] && [ -r "$ST/projection_net" ]; then
-           IFS= read -r marker < "$ST/projection_net"
-       fi
-       case $marker in
+    2) case $marker in
            external-unavailable\ config)
                echo "bad Projection Network|External hotspot configuration invalid; settings were left unchanged" ;;
            external-unavailable\ sync)
@@ -69,10 +75,17 @@ case $m in
         if [ -d "$IFD/wlan0" ]; then
             echo "ok Projection Network|Auto: built-in"
         elif [ -n "$ext" ]; then
-            if [ $valid = 1 ]; then
-                echo "ok Projection Network|Auto: external adapter (tether)"
-            else
+            if [ $valid != 1 ]; then
                 echo "bad Projection Network|Auto: external adapter configuration missing or invalid"
+            else
+                case $marker in
+                    external\ tether\ *)
+                        echo "ok Projection Network|Auto: external adapter (tether)" ;;
+                    external-unavailable\ *)
+                        echo "bad Projection Network|Auto: external synchronization failed; retrying" ;;
+                    *)
+                        echo "warn Projection Network|Auto: external adapter waiting for sync" ;;
+                esac
             fi
         else
             echo "warn Projection Network|Auto: no Wi-Fi interface found"

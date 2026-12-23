@@ -76,13 +76,15 @@ restore_native() { # put the built-in AP's credentials back after external proje
     CLASSPATH=$EWF "$APP" /system/bin NemAp native >/dev/null 2>&1
 }
 
-leave_external() { # drop the cache once, then let the native path take over
-    local had=0
-    # nothing cached, as on every check of a car using its built-in Wi-Fi: no rm
+leave_external() { # drop the cache, then let the native path take over; retry until the restore succeeds
+    # nothing cached, as on every check of a car using its built-in Wi-Fi: no rm (nor any other program)
     [ -e "$ST/projection_net" ] || [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/softap.md5" ] || return 0
-    [ -e "$ST/projection_net" ] && had=1
-    rm -f "$ST/projection_net" "$ST/ext-ap.conf" "$ST/softap.md5"
-    [ "$had" = 1 ] && restore_native
+    if restore_native; then
+        rm -f "$ST/projection_net" "$ST/ext-ap.conf" "$ST/softap.md5"
+    else
+        # keep the state and a retry marker: a failed restore would otherwise leave stale external credentials
+        write_marker "external-unavailable sync"
+    fi
 }
 
 write_marker() {

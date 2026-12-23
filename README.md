@@ -7,8 +7,8 @@ A [NEMESIS](https://github.com/xwtk/hmg_nemesis) package (`id=projection.carplay
 ## External USB Wi-Fi
 
 For cars without the factory Wi-Fi module, the package also accepts a hotspot from an external USB adapter. The
-adapter package creates an interface named `tether` (the name the car treats as Wi-Fi) and writes
-`/data/nemesis/epp/external-ap`, a root-owned `0600` file with one `key=value` per line:
+adapter package brings up an interface named `tether` and writes `/data/nemesis/epp/external-ap`, a root-owned
+`0600` file with one `key=value` per line:
 
 ```
 connection=tether
@@ -25,7 +25,8 @@ missing value is invalid configuration.
 
 The `Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or
 `External adapter` (Enhanced Phone Projection 4.1 or later; 4.0 shows a checkbox and cannot select
-`External adapter`). `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`.
+`External adapter`, but its default `Auto` already uses `tether` on cars without `wlan0`, so no switch change
+is needed there). `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`.
 
 `svc/extnet.sh` reads the external adapter's hotspot name and passphrase from `/data/nemesis/epp/external-ap`
 and calls EWF's `NemAp extsync` (wireless.projection 2.0.7 or later). That copies them into the native
@@ -41,9 +42,12 @@ settings were left unchanged; sync status says retrying because `extsync` may al
 before a later local state write fails. An `external <interface> <ssid>` marker is active only while that interface
 exists; a missing or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker
 with the normal external marker. Status reports only the interface name, never the SSID. In `Auto`, status
-reports invalid or missing external configuration when `tether` exists. Leaving external mode or uninstalling
-restores the native credentials even on tether-only cars without `wlan0`. This is not strict External-only
-credential enforcement: `Auto` remains the fallback-friendly choice when the external hotspot may disappear.
+reports invalid or missing external configuration when `tether` exists, and `ok` only after a sync has been
+recorded; before that it says waiting, and a failed sync or native restore keeps a retry marker so the next
+check tries again. Leaving external mode or uninstalling restores the native credentials even on tether-only
+cars without `wlan0`; the restore is best-effort and is retried until it succeeds. This is not strict
+External-only credential enforcement: `Auto` remains the fallback-friendly choice when the external hotspot may
+disappear.
 
 ## Wireless CarPlay connect log
 
