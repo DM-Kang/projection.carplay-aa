@@ -771,8 +771,6 @@ N Lcom/daudio/app/phoneprojection/wireless/service/NemKey; com/daudio/app/phonep
     return v3
 .end method
 
-# The driver profile changed. DiPO ends a wireless CarPlay session (GPM ends Android Auto itself), and Bluetooth
-# forgets that the last driver ended CarPlay on the HU.
 .method static send(Landroid/content/Context;Ljava/lang/String;)V
     .registers 4
 
@@ -795,6 +793,8 @@ N Lcom/daudio/app/phoneprojection/wireless/service/NemKey; com/daudio/app/phonep
     return-void
 .end method
 
+# The driver profile changed. DiPO ends a wireless CarPlay session (GPM ends Android Auto itself), and Bluetooth
+# forgets that the last driver ended CarPlay on the HU.
 .method static profile(Landroid/content/Context;)V
     .registers 4
 
