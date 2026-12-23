@@ -62,7 +62,7 @@ postuninstall=scripts/postun.sh
 ;     phone with handsfree or media but no CarPlay link (SPP) gets the link opened (btcmSppConnect), twice per car-on
 ;     or manual connect, never when Wlcp.blocked would refuse it. The reconnect watchdog skips while any phone is
 ;     connected, and Wlcp$Prof only covered the reverse case. In the same window, when no phone has Bluetooth and
-;     the hotspot has a client (/proc/net/arp, wlan0 or tether) on two checks in a row, a connect to the CarPlay phone
+;     the built-in hotspot has a client (/proc/net/arp, wlan0) on two checks in a row, a connect to the CarPlay phone
 ;     is started (btcmConnect), 3 accepted attempts per car-on or manual connect, never when Wlcp.blocked refuses it.
 ;   - DiPO: the AP-cycle rejoin (e/b$Rejoin) and the 40 s watchdog are armed before nemEnsure in connected(5), so a throw
 ;     there no longer drops them, and the AP is cycled a second time 12 s later if there is still no AirPlay.

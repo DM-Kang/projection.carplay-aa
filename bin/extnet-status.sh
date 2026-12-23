@@ -44,7 +44,7 @@ if [ -f "$F" ]; then
     fi
 fi
 ext=
-[ -d "$IFD/tether" ] && ext=tether
+[ -f "$F" ] && [ -d "$IFD/tether" ] && ext=tether # no external-ap: a tether interface is the car's own
 marker=
 if [ -f "$ST/projection_net" ] && [ -r "$ST/projection_net" ]; then
     IFS= read -r marker < "$ST/projection_net"
@@ -85,7 +85,7 @@ case $m in
             echo "ok Projection Network|Auto: built-in"
         elif [ -n "$ext" ]; then
             if [ $valid != 1 ]; then
-                echo "bad Projection Network|Auto: external adapter configuration missing or invalid"
+                echo "bad Projection Network|Auto: external adapter configuration invalid"
             else
                 case $marker in
                     external\ tether\ *)

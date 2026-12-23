@@ -65,6 +65,8 @@ iface() { # m: I = the external interface when the selected mode uses one; 2 = i
         kv connection "$AP_FILE"
         unquote "$V"
         [ "$U" = tether ] || return 2
+    elif [ "$1" != 2 ]; then
+        return 1 # Auto without an adapter package: a tether interface is then the car's own
     fi
     [ -d "$IFD/tether" ] || return 1
     I=tether
@@ -76,10 +78,11 @@ restore_native() { # put the built-in AP's credentials back after external proje
     CLASSPATH=$EWF "$APP" /system/bin NemAp native >/dev/null 2>&1
 }
 
-leave_external() { # drop the cache, then let the native path take over; retry until the restore succeeds
+leave_external() { # drop the cache, then let the native path take over; with an adapter package, retry until it does
     # nothing cached, as on every check of a car using its built-in Wi-Fi: no rm (nor any other program)
     [ -e "$ST/projection_net" ] || [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/softap.md5" ] || return 0
-    if restore_native; then
+    # without one there are no external credentials to get rid of, and a marker left here stops EWF's own sync
+    if restore_native || [ ! -f "$AP_FILE" ]; then
         rm -f "$ST/projection_net" "$ST/ext-ap.conf" "$ST/softap.md5"
     else
         # keep the state and a retry marker: a failed restore would otherwise leave stale external credentials
