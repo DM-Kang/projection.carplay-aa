@@ -1,4 +1,4 @@
-N Lcom/daudio/app/dipo/e/b$Rejoin; com/daudio/app/dipo/e/b$Rejoin.smali 170
+N Lcom/daudio/app/dipo/e/b$Rejoin; com/daudio/app/dipo/e/b$Rejoin.smali 163
 .class Lcom/daudio/app/dipo/e/b$Rejoin;
 .super Ljava/lang/Object;
 
@@ -93,18 +93,11 @@ N Lcom/daudio/app/dipo/e/b$Rejoin; com/daudio/app/dipo/e/b$Rejoin.smali 170
 
     const/4 v4, 0x2
 
-    if-ge v3, v4, :cond_reoffer
+    if-ge v3, v4, :cond_ret
 
     const-wide/16 v3, 0x2ee0
 
     invoke-direct {p0, v3, v4}, Lcom/daudio/app/dipo/e/b$Rejoin;->later(J)V
-
-    return-void
-
-    :cond_reoffer
-    iget v3, p0, Lcom/daudio/app/dipo/e/b$Rejoin;->gen:I
-
-    invoke-static {v3}, Lcom/daudio/app/dipo/e/b$Re;->post(I)V
 
     return-void
 
@@ -1915,13 +1908,19 @@ invoke-super {p0}, Landroid/app/Activity;->onResume()V
 invoke-virtual {p0}, Landroid/app/Activity;->finish()V
 return-void
 :cond_nem_show
-A nemAttach()V 12
+A nemAttach()V 18
 .method static nemAttach()V
     .registers 2
 
     sget-object v0, Lcom/daudio/app/dipo/ui/DipoActivity;->nemAct:Lcom/daudio/app/dipo/ui/DipoActivity;
 
     if-eqz v0, :cond_ret
+
+    invoke-virtual {v0}, Landroid/app/Activity;->hasWindowFocus()Z
+
+    move-result v1
+
+    if-eqz v1, :cond_ret
 
     invoke-direct {v0}, Lcom/daudio/app/dipo/ui/DipoActivity;->gA()V
 
@@ -2001,6 +2000,7 @@ D Lcom/daudio/app/dipo/telechips/CarPlayTransportType;
 D Lcom/daudio/app/dipo/ui/DipoActivity;
 D Lcom/daudio/app/dipo/ui/b;
 R Landroid/app/Activity; finish()V
+R Landroid/app/Activity; hasWindowFocus()Z
 R Landroid/app/Activity; onResume()V
 R Landroid/content/BroadcastReceiver; <init>()V
 R Landroid/content/ComponentName; getClassName()Ljava/lang/String;
