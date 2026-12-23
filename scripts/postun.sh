@@ -2,8 +2,7 @@
 # The switches go; the settings lines stay, so the choices come back with the package.
 E=${EPP_ROOT:-/data/nemesis/epp}
 rm -f "$E/switches/projection_net" "$E/switches/carplay_scale" "$E/switches/aa_scale" "$E/state/projection_net" "$E/state/projection_net.tmp" "$E/state/ext-ap.conf" "$E/state/ext-ap.conf.tmp" "$E/state/softap.md5"
-# On a unit with the built-in module, put its projection credentials back once.
-[ -d "${EXTNET_IFDIR:-/sys/class/net}/wlan0" ] || exit 0
+# Put the projection credentials back once, on built-in and tether-only units alike.
 JARS=${EXTNET_EWF:-/data/nemesis/apps/wireless.projection/bin/nemap.jar /data/nemesis/packages/wireless.projection/bin/nemap.jar}
 for j in $JARS; do
     [ -f "$j" ] || continue

@@ -17,11 +17,15 @@ password=<WPA2 passphrase>
 ```
 
 `/data/nemesis/epp` follows the Enhanced Phone Projection add-on guide conventions (`enhanced.projection`
-`ADDONS.md`); `external-ap` is the new NEMESIS-defined contract for this package. The adapter package removes the
-file when the adapter is gone. `connection` must be an interface name matching `[A-Za-z0-9_-]+`.
+`ADDONS.md`); `external-ap` is the new NEMESIS-defined contract for this package. The file must be written by the
+adapter package's root service or postinstall: EPP add-on app code runs as uid `system` and cannot create
+root-owned files in `/data/nemesis/epp`. The service enforces mode `600` before reading the credentials, and the
+adapter package removes the file when the adapter is gone. `connection` must be exactly `tether`; any other or
+missing value is invalid configuration.
 
 The `Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or
-`External adapter`. `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`.
+`External adapter` (Enhanced Phone Projection 4.1 or later; 4.0 shows a checkbox and cannot select
+`External adapter`). `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`.
 
 `svc/extnet.sh` reads the external adapter's hotspot name and passphrase from `/data/nemesis/epp/external-ap`
 and calls EWF's `NemAp extsync` (wireless.projection 2.0.7 or later). That copies them into the native
@@ -32,11 +36,13 @@ owner's hotspot) is left alone.
 With `External adapter` explicitly selected, a missing adapter or invalid adapter/EWF configuration records
 `external-unavailable adapter` or `external-unavailable config`; a local state-write or `NemAp extsync` failure
 records `external-unavailable sync`. The service clears its temporary/cache files so a later check retries the
-sync, and these failures avoid an automatic native restore. Adapter/config status says settings were left
-unchanged; sync status says retrying because `extsync` may already have applied credentials before a later local
-state write fails. An `external <interface> <ssid>` marker is active only while that interface exists; a missing
-or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker with the normal
-external marker. Status reports only the interface name, never the SSID. This is not strict External-only
+sync, and these failures keep the retry marker and avoid an automatic native restore. Adapter/config status says
+settings were left unchanged; sync status says retrying because `extsync` may already have applied credentials
+before a later local state write fails. An `external <interface> <ssid>` marker is active only while that interface
+exists; a missing or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker
+with the normal external marker. Status reports only the interface name, never the SSID. In `Auto`, status
+reports invalid or missing external configuration when `tether` exists. Leaving external mode or uninstalling
+restores the native credentials even on tether-only cars without `wlan0`. This is not strict External-only
 credential enforcement: `Auto` remains the fallback-friendly choice when the external hotspot may disappear.
 
 ## Wireless CarPlay connect log

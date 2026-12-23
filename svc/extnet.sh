@@ -56,27 +56,22 @@ unquote() { # U = the value without one pair of surrounding quotes
 }
 
 iface() { # m: I = the external interface when the selected mode uses one; 2 = invalid connection
-    local c
     I=
     [ "$1" = 1 ] && return 1
     # Auto: the built-in module wins when it is there; the EPP switch overrides it
     [ "$1" != 2 ] && [ -d "$IFD/wlan0" ] && return 1
-    c=tether
     if [ -f "$AP_FILE" ]; then
+        chmod 600 "$AP_FILE" || return 2
         kv connection "$AP_FILE"
         unquote "$V"
-        c=$U
-        case $c in
-            ''|*[!A-Za-z0-9_-]*) return 2 ;;
-        esac
+        [ "$U" = tether ] || return 2
     fi
-    [ -d "$IFD/$c" ] || return 1
-    I=$c
+    [ -d "$IFD/tether" ] || return 1
+    I=tether
     return 0
 }
 
 restore_native() { # put the built-in AP's credentials back after external projection ends
-    [ -d "$IFD/wlan0" ] || return 0
     [ -f "$EWF" ] || return 0
     CLASSPATH=$EWF "$APP" /system/bin NemAp native >/dev/null 2>&1
 }

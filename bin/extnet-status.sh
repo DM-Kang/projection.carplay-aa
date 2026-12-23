@@ -9,17 +9,36 @@ m=
     case $l in projection_net=*) m=${l#projection_net=} ;; esac
 done < "$S"
 c=
+h=
+p=
+valid=0
 F=$R/data/nemesis/epp/external-ap
-[ -f "$F" ] && while IFS= read -r l || [ -n "$l" ]; do
-    case $l in connection=*) c=${l#connection=} ;; esac
-done < "$F"
-case $c in
-    \"*\") c=${c#\"}; c=${c%\"} ;;
-    \'*\') c=${c#\'}; c=${c%\'} ;;
-esac
-case $c in ''|*[!A-Za-z0-9_-]*) c=tether ;; esac
+if [ -f "$F" ]; then
+    while IFS= read -r l || [ -n "$l" ]; do
+        case $l in
+            connection=*) c=${l#connection=} ;;
+            hotspot=*) h=${l#hotspot=} ;;
+            password=*) p=${l#password=} ;;
+        esac
+    done < "$F"
+    case $c in
+        \"*\") c=${c#\"}; c=${c%\"} ;;
+        \'*\') c=${c#\'}; c=${c%\'} ;;
+    esac
+    case $h in
+        \"*\") h=${h#\"}; h=${h%\"} ;;
+        \'*\') h=${h#\'}; h=${h%\'} ;;
+    esac
+    case $p in
+        \"*\") p=${p#\"}; p=${p%\"} ;;
+        \'*\') p=${p#\'}; p=${p%\'} ;;
+    esac
+    if [ "$c" = tether ] && [ -n "$h" ] && [ ${#p} -ge 8 ]; then
+        valid=1
+    fi
+fi
 ext=
-[ -d "$IFD/$c" ] && ext=$c
+[ -d "$IFD/tether" ] && ext=tether
 case $m in
     1) echo "ok Projection Network|Built-in" ;;
     2) marker=
@@ -50,7 +69,11 @@ case $m in
         if [ -d "$IFD/wlan0" ]; then
             echo "ok Projection Network|Auto: built-in"
         elif [ -n "$ext" ]; then
-            echo "ok Projection Network|Auto: external adapter ($ext)"
+            if [ $valid = 1 ]; then
+                echo "ok Projection Network|Auto: external adapter (tether)"
+            else
+                echo "bad Projection Network|Auto: external adapter configuration missing or invalid"
+            fi
         else
             echo "warn Projection Network|Auto: no Wi-Fi interface found"
         fi ;;
