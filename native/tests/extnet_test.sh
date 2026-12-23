@@ -8,7 +8,8 @@ trap 'rm -rf "$W"' EXIT
 # the unit's toolbox md5 ("<hash>  <file>"), from coreutils
 mkdir -p "$W/bin"
 printf '#!/bin/sh\nexec md5sum "$@"\n' > "$W/bin/md5"
-chmod +x "$W/bin/md5"
+printf '#!/bin/sh\necho "${BOOT-1}"\n' > "$W/bin/getprop"
+chmod +x "$W/bin/md5" "$W/bin/getprop"
 export PATH=$W/bin:$PATH
 
 export EXTNET_ROOT=$W/root
@@ -92,7 +93,7 @@ inode=$(stat -c %i "$STATE/projection_net")
 PATH=$W/rmlog:$PATH run
 check "External repeated failure does not rewrite an unchanged marker" '[ "$(stat -c %i "$STATE/projection_net")" = "$inode" ]'
 check "External repeated failure spawns no rm or mkdir" '[ ! -e "$W/rm.log" ] && [ ! -e "$W/mkdir.log" ]'
-check "status: External adapter failure says settings were left unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External adapter unavailable; settings were left unchanged"'
+check "status: External adapter failure says settings were left unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|External adapter unavailable; settings were left unchanged. The adapter package may need an update"'
 mkdir "$EXTNET_IFDIR/tether"
 run
 check "External recovery replaces the failure marker and syncs" 'grep -q "^extsync " "$W/app.log" && grep -qx "external tether MyHotspot" "$STATE/projection_net" && ! grep -q "^native" "$W/app.log"'
@@ -192,12 +193,40 @@ reset
 rm "$APCONF"
 mkdir "$EXTNET_IFDIR/tether"
 check "no adapter package, a tether interface of the car's own: silent, nothing done" '[ -z "$(run)" ] && [ ! -e "$W/app.log" ] && [ -z "$(ls "$STATE")" ]'
-check "status: no adapter package, a tether interface of the car's own" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|Auto: no Wi-Fi interface found"'
+nowifi="warn Projection Network|Auto: no Wi-Fi interface found. With a USB adapter, its package may need an update"
+check "status: no adapter package, a tether interface of the car's own" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "$nowifi"'
 mkdir "$EXTNET_IFDIR/wlan0"
 echo "external-unavailable adapter" > "$STATE/projection_net"
 FAKE_FAIL_NATIVE=1 run
 FAKE_FAIL_NATIVE=1 run
-check "no adapter package, back from External, restore failing: one try, no marker left to stop EWF's sync" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ] && [ -z "$(ls "$STATE")" ]'
+check "External never applied, restore failing: one try, no marker left to stop EWF's sync" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ] && [ -z "$(ls "$STATE")" ]'
+
+# the adapter's credentials are in, then the adapter and its package's file go: the restore is retried until it works
+for old in no yes; do
+    reset
+    mkdir "$EXTNET_IFDIR/tether"
+    echo 'projection_net=2' > "$SETTINGS"
+    run
+    [ $old = yes ] && rm "$STATE/ext-applied" # state written before 1.0.24
+    rmdir "$EXTNET_IFDIR/tether"
+    rm "$APCONF"
+    run
+    echo 'projection_net=1' > "$SETTINGS"
+    FAKE_FAIL_NATIVE=1 run
+    check "adapter gone, Built-in picked, restore failing (old state: $old): kept for a retry" '[ "$(cat "$STATE/projection_net")" = "external-unavailable sync" ]'
+    check "status: adapter gone, restore failing (old state: $old)" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "bad Projection Network|Built-in: restoring its network failed; retrying"'
+    run
+    check "adapter gone, Built-in picked (old state: $old): restored on the next check" '[ "$(grep -c "^native $" "$W/app.log")" = 2 ] && [ -z "$(ls "$STATE")" ]'
+done
+
+# startup on a car with both: tether can be there before wlan0
+reset
+mkdir "$EXTNET_IFDIR/tether"
+BOOT= run
+check "Auto before Android is up: nothing decided" '[ ! -e "$W/app.log" ] && [ -z "$(ls "$STATE")" ]'
+mkdir "$EXTNET_IFDIR/wlan0"
+run
+check "Auto, wlan0 there by the time Android is up: the adapter was never applied" '[ ! -e "$W/app.log" ] && [ -z "$(ls "$STATE")" ]'
 
 for kind in badtether2 nohot short ewf; do
     reset
@@ -214,7 +243,7 @@ for kind in badtether2 nohot short ewf; do
     [ "$kind" = ewf ] && mv "$W/nemap.off" "$EXTNET_EWF"
 done
 rmdir "$EXTNET_IFDIR/tether"
-check "status: Auto invalid config without tether is no Wi-Fi" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|Auto: no Wi-Fi interface found"'
+check "status: Auto invalid config without tether is no Wi-Fi" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "$nowifi"'
 
 for kind in missing badtether2; do
     reset
@@ -228,7 +257,7 @@ for kind in missing badtether2; do
     check "Auto no wlan0, $kind after sync: stale state cleared, native once, no resync" \
         '[ ! -e "$STATE/projection_net" ] && [ ! -e "$STATE/ext-ap.conf" ] && [ ! -e "$STATE/softap.md5" ] && [ "$(grep -c "^native $" "$W/app.log")" = 1 ] && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ]'
     want="bad Projection Network|Auto: external adapter configuration invalid"
-    [ "$kind" = missing ] && want="warn Projection Network|Auto: no Wi-Fi interface found"
+    [ "$kind" = missing ] && want=$nowifi
     check "status: Auto no wlan0, $kind after sync" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "$want"'
     run
     check "Auto no wlan0, $kind after sync: later runs do not restore or sync again" '[ "$(grep -c "^native $" "$W/app.log")" = 1 ] && [ "$(grep -c "^extsync " "$W/app.log")" = 1 ]'
@@ -307,6 +336,10 @@ echo 'projection_net=2' > "$SETTINGS"
 PATH=$W/chlog:$PATH run
 PATH=${PATH#"$W/chlog:"}
 check "External sync enforces the external-ap config mode" 'grep -qx "600 $APCONF" "$W/chmod.log"'
+: > "$W/chmod.log"
+PATH=$W/chlog:$PATH run
+PATH=${PATH#"$W/chlog:"}
+check "nothing changed: no chmod, which would write to storage every 10 s" '[ ! -s "$W/chmod.log" ]'
 reset
 mkdir "$EXTNET_IFDIR/wlan0" "$EXTNET_IFDIR/tether"
 echo 'projection_net=0' > "$SETTINGS"
@@ -385,7 +418,7 @@ check "status: Auto built-in is unchanged" '$SH "$ROOT/bin/extnet-status.sh" | g
 rmdir "$EXTNET_IFDIR/wlan0"
 check "status: Auto external before a sync is waiting" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|Auto: external adapter waiting for sync"'
 rmdir "$EXTNET_IFDIR/tether"
-check "status: Auto without Wi-Fi is unchanged" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "warn Projection Network|Auto: no Wi-Fi interface found"'
+check "status: Auto without Wi-Fi" '$SH "$ROOT/bin/extnet-status.sh" | grep -qx "$nowifi"'
 # a completed external sync makes Auto report active again
 reset
 mkdir "$EXTNET_IFDIR/tether"

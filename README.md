@@ -8,7 +8,9 @@ A [NEMESIS](https://github.com/xwtk/hmg_nemesis) package (`id=projection.carplay
 
 For cars without the factory Wi-Fi module, the package also accepts a hotspot from an external USB adapter. The
 adapter package brings up an interface named `tether` and writes `/data/nemesis/epp/external-ap`, a root-owned
-`0600` file with one `key=value` per line:
+`0600` file with one `key=value` per line. The name has to be exactly `tether`: CarPlay counts a connection as Wi-Fi
+only on `wlan0` or `tether`, and takes any other adapter name, such as `rtwlan0`, for a wired one (from reading the
+stock code, not tried on a car yet).
 
 ```
 connection=tether
@@ -19,17 +21,18 @@ password=<WPA2 passphrase>
 `/data/nemesis/epp` follows the Enhanced Phone Projection add-on guide conventions (`enhanced.projection`
 `ADDONS.md`); `external-ap` is the new NEMESIS-defined contract for this package. The file must be written by the
 adapter package's root service or postinstall: EPP add-on app code runs as uid `system` and cannot create
-root-owned files in `/data/nemesis/epp`. The service enforces mode `600` before reading the credentials, and the
-adapter package removes the file when the adapter is gone. `connection` must be exactly `tether`; any other or
-missing value is invalid configuration.
+root-owned files in `/data/nemesis/epp`. Write a temporary file in that folder and rename it over `external-ap`: a
+check that reads a half-written file takes it for invalid and drops the adapter until the next one. The service
+sets mode `600` again before it applies new credentials, and the adapter package removes the file when the adapter
+is gone. `connection` must be exactly `tether`; any other or missing value is invalid configuration.
 
 The `Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or
 `External adapter` (Enhanced Phone Projection 4.1 or later; 4.0 shows a checkbox and cannot select
 `External adapter`, but its default `Auto` already uses `tether` on cars without `wlan0`, so no switch change
-is needed there). `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`.
+is needed there). `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`, once Android is up.
 
 `svc/extnet.sh` reads the external adapter's hotspot name and passphrase from `/data/nemesis/epp/external-ap`
-and calls EWF's `NemAp extsync` (wireless.projection 2.0.7 or later). That copies them into the native
+and calls EWF's `NemAp extsync` (wireless.projection 2.0.10 or later, which also opens the firewall). That copies them into the native
 `ConnectivitySSID` and `ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. It
 also updates the projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the
 owner's hotspot) is left alone.

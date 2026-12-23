@@ -55,13 +55,20 @@ unquote() { # U = the value without one pair of surrounding quotes
     U=$v
 }
 
-iface() { # m: I = the external interface when the selected mode uses one; 2 = invalid connection
+booted() { # Android is up, asked until it is: NEMESIS clears the property for a moment around every pm install
+    [ -n "$BOOTED" ] && return 0
+    [ "$(getprop sys.boot_completed)" = 1 ] || return 1
+    BOOTED=1
+}
+
+iface() { # m: I = the external interface when the selected mode uses one; 2 = invalid connection, 3 = too early to say
     I=
     [ "$1" = 1 ] && return 1
     # Auto: the built-in module wins when it is there; the EPP switch overrides it
     [ "$1" != 2 ] && [ -d "$IFD/wlan0" ] && return 1
     if [ -f "$AP_FILE" ]; then
-        chmod 600 "$AP_FILE" || return 2
+        # at startup tether can be there before the built-in module's wlan0
+        [ "$1" = 2 ] || booted || return 3
         kv connection "$AP_FILE"
         unquote "$V"
         [ "$U" = tether ] || return 2
@@ -78,12 +85,12 @@ restore_native() { # put the built-in AP's credentials back after external proje
     CLASSPATH=$EWF "$APP" /system/bin NemAp native >/dev/null 2>&1
 }
 
-leave_external() { # drop the cache, then let the native path take over; with an adapter package, retry until it does
+leave_external() { # drop the cache, then let the native path take over; retried while an adapter's credentials may be in
     # nothing cached, as on every check of a car using its built-in Wi-Fi: no rm (nor any other program)
-    [ -e "$ST/projection_net" ] || [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/softap.md5" ] || return 0
-    # without one there are no external credentials to get rid of, and a marker left here stops EWF's own sync
-    if restore_native || [ ! -f "$AP_FILE" ]; then
-        rm -f "$ST/projection_net" "$ST/ext-ap.conf" "$ST/softap.md5"
+    [ -e "$ST/projection_net" ] || [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/softap.md5" ] || [ -e "$ST/ext-applied" ] || return 0
+    # never applied (External picked without an adapter): one try, as a marker left here stops EWF's own sync
+    if restore_native || { [ ! -e "$ST/ext-applied" ] && [ ! -e "$ST/ext-ap.conf" ]; }; then
+        rm -f "$ST/projection_net" "$ST/ext-ap.conf" "$ST/softap.md5" "$ST/ext-applied"
     else
         # keep the state and a retry marker: a failed restore would otherwise leave stale external credentials
         write_marker "external-unavailable sync"
@@ -111,6 +118,8 @@ external_failed() { # Explicit External avoids native restore; other modes keep 
 keep_failed() { # leave the credentials alone and say why; the next check tries again
     if [ -e "$ST/ext-ap.conf" ] || [ -e "$ST/ext-ap.conf.tmp" ] || \
             [ -e "$ST/softap.md5" ] || [ -e "$ST/projection_net.tmp" ]; then
+        # the cache goes, what it put in stays (a cache from before 1.0.24 has no ext-applied yet)
+        [ -e "$ST/ext-ap.conf" ] && putline 1 > "$ST/ext-applied"
         rm -f "$ST/ext-ap.conf" "$ST/ext-ap.conf.tmp" "$ST/softap.md5" "$ST/projection_net.tmp"
     fi
     if [ ! -d "$ST" ]; then
@@ -123,6 +132,7 @@ once() {
     local i f ssid psk cur new out hash rc
     mode
     iface "$M"; rc=$?
+    [ "$rc" = 3 ] && return 0
     if [ "$rc" = 2 ]; then
         external_failed config; say1 "invalid external hotspot config"; return 0
     elif [ "$rc" != 0 ]; then
@@ -151,12 +161,13 @@ psk=$psk"
         write_marker "external $i $ssid" || external_failed sync
         return 0
     fi
+    chmod 600 "$f" || { external_failed config; say1 "cannot protect the external hotspot config"; return 0; }
     mkdir -p "$ST" || { external_failed sync; return 0; }
     umask 077
     putline "$new" > "$ST/ext-ap.conf.tmp" || {
         external_failed sync; say1 "cannot write external hotspot cache"; return 0; }
-    # Write the marker before EWF's apsync can undo the sync.
-    write_marker "external $i $ssid" || {
+    # Write the marker before EWF's apsync can undo the sync. ext-applied stays until a restore has worked.
+    putline 1 > "$ST/ext-applied" && write_marker "external $i $ssid" || {
         rm -f "$ST/ext-ap.conf.tmp"; external_failed sync; return 0; }
     if out=$(CLASSPATH=$EWF "$APP" /system/bin NemAp extsync "$ST/ext-ap.conf.tmp" 2>&1) \
             && mv "$ST/ext-ap.conf.tmp" "$ST/ext-ap.conf" \

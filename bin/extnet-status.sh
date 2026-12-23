@@ -64,7 +64,7 @@ case $m in
            external-unavailable\ sync)
                echo "bad Projection Network|External synchronization failed; retrying" ;;
            external-unavailable\ *)
-               echo "bad Projection Network|External adapter unavailable; settings were left unchanged" ;;
+               echo "bad Projection Network|External adapter unavailable; settings were left unchanged. The adapter package may need an update" ;;
            external\ *)
                rest=${marker#external }
                ext=${rest%% *}
@@ -97,6 +97,6 @@ case $m in
                 esac
             fi
         else
-            echo "warn Projection Network|Auto: no Wi-Fi interface found"
+            echo "warn Projection Network|Auto: no Wi-Fi interface found. With a USB adapter, its package may need an update"
         fi ;;
 esac
