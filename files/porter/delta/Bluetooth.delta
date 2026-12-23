@@ -1417,7 +1417,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3966
+N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 3970
 .class public final Lcom/broadcom/bt/service/btcmservice/Wlcp;
 .super Lcom/tcc/iap2/IIap2Listener$Stub;
 .source "Wlcp.java"
@@ -3079,7 +3079,11 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     const/16 p2, 0xa
 
-    if-ne p1, p2, :cond_no_drop
+    if-lt p1, p2, :cond_no_drop
+
+    rem-int p2, p1, p2
+
+    if-nez p2, :cond_no_drop
 
     iget-object p2, p0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mBtcm:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 
