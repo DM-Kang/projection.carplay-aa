@@ -647,7 +647,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Prof; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmservice/Wlcp$Spp.smali 522
+N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmservice/Wlcp$Spp.smali 533
 .class final Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;
 .super Ljava/lang/Object;
 .source "Wlcp.java"
@@ -1013,8 +1013,8 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmser
 .end method
 
 
-# The built-in hotspot is on and has a complete ARP entry on wlan0: a client got an address from it. The phone's
-# Wi-Fi address is private, so this cannot tell which phone it is.
+# The hotspot (the built-in wlan0, or the external adapter's tether) has a complete ARP entry: a client got an
+# address from it. The phone's Wi-Fi address is private, so this cannot tell which phone it is.
 .method private static apClient(Landroid/content/Context;)Z
     .registers 7
 
@@ -1035,9 +1035,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmser
 
     invoke-virtual {v2}, Landroid/net/wifi/WifiManager;->isWifiApEnabled()Z
 
-    move-result v2
-
-    if-eqz v2, :cond_done
+    move-result v5
 
     new-instance v4, Ljava/io/BufferedReader;
 
@@ -1069,6 +1067,19 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp; com/broadcom/bt/service/btcmser
     if-eqz v4, :cond_line
 
     const-string v3, " wlan0"
+
+    invoke-virtual {v2, v3}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+
+    move-result v4
+
+    if-eqz v4, :cond_tether
+
+    if-eqz v5, :cond_tether
+
+    const/4 v0, 0x1
+
+    :cond_tether
+    const-string v3, " tether"
 
     invoke-virtual {v2, v3}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
 
