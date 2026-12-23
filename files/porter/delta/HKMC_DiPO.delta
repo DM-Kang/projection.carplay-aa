@@ -1555,18 +1555,25 @@ A nemEnsureAddr()V 12
     return-void
 .end method
 E
-N Lcom/daudio/app/dipo/service/NemStart; com/daudio/app/dipo/service/NemStart.smali 73
-.class public Lcom/daudio/app/dipo/service/NemStart;
+N Lcom/daudio/app/dipo/service/NemStart; com/daudio/app/dipo/service/NemStart.smali 103
+# Opens the CarPlay screen of a wireless session once the session is active (DipoService.er(), set by dipoActivated()
+# on another thread 30 to 160 ms after onSessionStarted()). DipoActivity finishes itself when it comes up before that.
+# Checks every 100 ms; after 3 s it opens anyway, as before.
+.class public final Lcom/daudio/app/dipo/service/NemStart;
 .super Ljava/lang/Object;
 
 .implements Ljava/lang/Runnable;
 
-.field private final svc:Lcom/daudio/app/dipo/service/DipoService;
+.field private final h:Landroid/os/Handler;
+
+.field private left:I
 
 .field private final mode:I
 
-.method constructor <init>(Lcom/daudio/app/dipo/service/DipoService;I)V
-    .registers 3
+.field private final svc:Lcom/daudio/app/dipo/service/DipoService;
+
+.method private constructor <init>(Lcom/daudio/app/dipo/service/DipoService;I)V
+    .registers 5
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
@@ -1574,17 +1581,10 @@ N Lcom/daudio/app/dipo/service/NemStart; com/daudio/app/dipo/service/NemStart.sm
 
     iput p2, p0, Lcom/daudio/app/dipo/service/NemStart;->mode:I
 
-    return-void
-.end method
+    const/16 v0, 0x1e
 
-.method public static post(Lcom/daudio/app/dipo/service/DipoService;I)V
-    .registers 6
+    iput v0, p0, Lcom/daudio/app/dipo/service/NemStart;->left:I
 
-    if-nez p0, :cond_go
-
-    return-void
-
-    :cond_go
     new-instance v0, Landroid/os/Handler;
 
     invoke-static {}, Landroid/os/Looper;->getMainLooper()Landroid/os/Looper;
@@ -1593,23 +1593,29 @@ N Lcom/daudio/app/dipo/service/NemStart; com/daudio/app/dipo/service/NemStart.sm
 
     invoke-direct {v0, v1}, Landroid/os/Handler;-><init>(Landroid/os/Looper;)V
 
-    new-instance v1, Lcom/daudio/app/dipo/service/NemStart;
+    iput-object v0, p0, Lcom/daudio/app/dipo/service/NemStart;->h:Landroid/os/Handler;
 
-    invoke-direct {v1, p0, p1}, Lcom/daudio/app/dipo/service/NemStart;-><init>(Lcom/daudio/app/dipo/service/DipoService;I)V
+    return-void
+.end method
 
-    const-wide/16 v2, 0x15e
+.method public static post(Lcom/daudio/app/dipo/service/DipoService;I)V
+    .registers 4
 
-    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+    new-instance v0, Lcom/daudio/app/dipo/service/NemStart;
+
+    invoke-direct {v0, p0, p1}, Lcom/daudio/app/dipo/service/NemStart;-><init>(Lcom/daudio/app/dipo/service/DipoService;I)V
+
+    iget-object v1, v0, Lcom/daudio/app/dipo/service/NemStart;->h:Landroid/os/Handler;
+
+    invoke-virtual {v1, v0}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
 
     return-void
 .end method
 
 .method public run()V
-    .registers 3
+    .registers 5
 
     iget-object v0, p0, Lcom/daudio/app/dipo/service/NemStart;->svc:Lcom/daudio/app/dipo/service/DipoService;
-
-    if-eqz v0, :cond_ret
 
     invoke-static {v0}, Lcom/daudio/app/dipo/service/DipoService;->k(Lcom/daudio/app/dipo/service/DipoService;)Lcom/daudio/app/dipo/e/b;
 
@@ -1617,10 +1623,34 @@ N Lcom/daudio/app/dipo/service/NemStart; com/daudio/app/dipo/service/NemStart.sm
 
     if-eqz v1, :cond_ret
 
+    # the session ended meanwhile
     iget-boolean v1, v1, Lcom/daudio/app/dipo/e/b;->nemSess:Z
 
     if-eqz v1, :cond_ret
 
+    invoke-virtual {v0}, Lcom/daudio/app/dipo/service/DipoService;->er()Z
+
+    move-result v1
+
+    if-nez v1, :cond_open
+
+    iget v1, p0, Lcom/daudio/app/dipo/service/NemStart;->left:I
+
+    if-lez v1, :cond_open
+
+    add-int/lit8 v1, v1, -0x1
+
+    iput v1, p0, Lcom/daudio/app/dipo/service/NemStart;->left:I
+
+    iget-object v0, p0, Lcom/daudio/app/dipo/service/NemStart;->h:Landroid/os/Handler;
+
+    const-wide/16 v2, 0x64
+
+    invoke-virtual {v0, p0, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
+
+    return-void
+
+    :cond_open
     iget v1, p0, Lcom/daudio/app/dipo/service/NemStart;->mode:I
 
     invoke-virtual {v0, v1}, Lcom/daudio/app/dipo/service/DipoService;->Z(I)V
@@ -1805,7 +1835,7 @@ iget-object v2, p0, Lcom/daudio/app/dipo/service/q;->R:Lcom/daudio/app/dipo/serv
 invoke-static {v2, v0}, Lcom/daudio/app/dipo/service/NemStart;->post(Lcom/daudio/app/dipo/service/DipoService;I)V
 :cond_nemwired
 E
-N Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach; com/daudio/app/dipo/ui/DipoActivity$NemAttach.smali 75
+N Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach; com/daudio/app/dipo/ui/DipoActivity$NemAttach.smali 43
 .class public Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach;
 .super Ljava/lang/Object;
 
@@ -1838,10 +1868,6 @@ N Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach; com/daudio/app/dipo/ui/DipoAct
 
     invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
 
-    const-wide/16 v2, 0xdac
-
-    invoke-virtual {v0, v1, v2, v3}, Landroid/os/Handler;->postDelayed(Ljava/lang/Runnable;J)Z
-
     return-void
 .end method
 
@@ -1851,34 +1877,6 @@ N Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach; com/daudio/app/dipo/ui/DipoAct
     invoke-static {}, Lcom/daudio/app/dipo/ui/DipoActivity;->nemAttach()V
 
     return-void
-.end method
-
-.method public static onResume(Lcom/daudio/app/dipo/e/b;)Z
-    .registers 2
-
-    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemWait:Z
-
-    if-eqz v0, :cond_chk
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_chk
-    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->wlcpClient:Z
-
-    if-eqz v0, :cond_no
-
-    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
-
-    if-eqz v0, :cond_no
-
-    invoke-static {}, Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach;->post()V
-
-    :cond_no
-    const/4 v0, 0x0
-
-    return v0
 .end method
 
 C Lcom/daudio/app/dipo/ui/DipoActivity;
@@ -1892,14 +1890,13 @@ H 6 6 4 8 ce0dfce63060a47a 1
 sput-object v2, Lcom/daudio/app/dipo/ui/DipoActivity;->nemAct:Lcom/daudio/app/dipo/ui/DipoActivity;
 K onResume()V
 M a242adefb60cf70f 0 1
-H 21 21 19 23 949ac703b216c100 15
+H 21 21 19 23 949ac703b216c100 14
 invoke-static {}, Lcom/daudio/app/dipo/service/DipoService;->bC()Lcom/daudio/app/dipo/service/DipoService;
 move-result-object v0
 invoke-static {v0}, Lcom/daudio/app/dipo/service/DipoService;->k(Lcom/daudio/app/dipo/service/DipoService;)Lcom/daudio/app/dipo/e/b;
 move-result-object v0
 if-eqz v0, :cond_nem_show
-invoke-static {v0}, Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach;->onResume(Lcom/daudio/app/dipo/e/b;)Z
-move-result v0
+iget-boolean v0, v0, Lcom/daudio/app/dipo/e/b;->nemWait:Z
 if-eqz v0, :cond_nem_show
 iget-object v0, p0, Lcom/daudio/app/dipo/ui/DipoActivity;->LOG_TAG:Ljava/lang/String;
 const-string v1, "no CarPlay session yet: not showing an empty screen"
@@ -1908,19 +1905,13 @@ invoke-super {p0}, Landroid/app/Activity;->onResume()V
 invoke-virtual {p0}, Landroid/app/Activity;->finish()V
 return-void
 :cond_nem_show
-A nemAttach()V 18
+A nemAttach()V 12
 .method static nemAttach()V
     .registers 2
 
     sget-object v0, Lcom/daudio/app/dipo/ui/DipoActivity;->nemAct:Lcom/daudio/app/dipo/ui/DipoActivity;
 
     if-eqz v0, :cond_ret
-
-    invoke-virtual {v0}, Landroid/app/Activity;->hasWindowFocus()Z
-
-    move-result v1
-
-    if-eqz v1, :cond_ret
 
     invoke-direct {v0}, Lcom/daudio/app/dipo/ui/DipoActivity;->gA()V
 
@@ -2000,7 +1991,6 @@ D Lcom/daudio/app/dipo/telechips/CarPlayTransportType;
 D Lcom/daudio/app/dipo/ui/DipoActivity;
 D Lcom/daudio/app/dipo/ui/b;
 R Landroid/app/Activity; finish()V
-R Landroid/app/Activity; hasWindowFocus()Z
 R Landroid/app/Activity; onResume()V
 R Landroid/content/BroadcastReceiver; <init>()V
 R Landroid/content/ComponentName; getClassName()Ljava/lang/String;
@@ -2019,6 +2009,7 @@ R Landroid/net/wifi/WifiManager; getWifiApConfiguration()Landroid/net/wifi/WifiC
 R Landroid/net/wifi/WifiManager; isWifiApEnabled()Z
 R Landroid/net/wifi/WifiManager; setWifiApEnabledForConnectivity(Landroid/net/wifi/WifiConfiguration;Z)Z
 R Landroid/os/Handler; <init>(Landroid/os/Looper;)V
+R Landroid/os/Handler; post(Ljava/lang/Runnable;)Z
 R Landroid/os/Handler; postDelayed(Ljava/lang/Runnable;J)Z
 R Landroid/os/Handler; sendEmptyMessageDelayed(IJ)Z
 R Landroid/os/Looper; getMainLooper()Landroid/os/Looper;
@@ -2093,6 +2084,7 @@ R Lcom/daudio/app/dipo/service/DipoService; af(I)V
 R Lcom/daudio/app/dipo/service/DipoService; bC()Lcom/daudio/app/dipo/service/DipoService;
 R Lcom/daudio/app/dipo/service/DipoService; bK()V
 R Lcom/daudio/app/dipo/service/DipoService; ct()V
+R Lcom/daudio/app/dipo/service/DipoService; er()Z
 R Lcom/daudio/app/dipo/service/DipoService; fB()Z
 R Lcom/daudio/app/dipo/service/DipoService; fH:Lcom/daudio/app/dipo/e/b;
 R Lcom/daudio/app/dipo/service/DipoService; fM()Lcom/daudio/app/dipo/service/i;
@@ -2110,6 +2102,8 @@ R Lcom/daudio/app/dipo/service/DipoService; panelOff()Z
 R Lcom/daudio/app/dipo/service/NemDisc; <init>(Lcom/daudio/app/dipo/service/DipoService;)V
 R Lcom/daudio/app/dipo/service/NemDisc; svc:Lcom/daudio/app/dipo/service/DipoService;
 R Lcom/daudio/app/dipo/service/NemStart; <init>(Lcom/daudio/app/dipo/service/DipoService;I)V
+R Lcom/daudio/app/dipo/service/NemStart; h:Landroid/os/Handler;
+R Lcom/daudio/app/dipo/service/NemStart; left:I
 R Lcom/daudio/app/dipo/service/NemStart; mode:I
 R Lcom/daudio/app/dipo/service/NemStart; post(Lcom/daudio/app/dipo/service/DipoService;I)V
 R Lcom/daudio/app/dipo/service/NemStart; svc:Lcom/daudio/app/dipo/service/DipoService;
@@ -2122,7 +2116,6 @@ R Lcom/daudio/app/dipo/telechips/CarPlayService; connectCarPlay(Ljava/lang/Strin
 R Lcom/daudio/app/dipo/telechips/CarPlayService; forceKeyFrame()Lcom/daudio/app/dipo/telechips/CarPlayReturn;
 R Lcom/daudio/app/dipo/telechips/CarPlayTransportType; Wireless:Lcom/daudio/app/dipo/telechips/CarPlayTransportType;
 R Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach; <init>()V
-R Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach; onResume(Lcom/daudio/app/dipo/e/b;)Z
 R Lcom/daudio/app/dipo/ui/DipoActivity$NemAttach; post()V
 R Lcom/daudio/app/dipo/ui/DipoActivity; LOG_TAG:Ljava/lang/String;
 R Lcom/daudio/app/dipo/ui/DipoActivity; gA()V

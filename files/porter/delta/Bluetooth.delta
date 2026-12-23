@@ -1538,7 +1538,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp$Take; com/broadcom/bt/service/btcmse
     return-void
 .end method
 
-N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 4125
+N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice/Wlcp.smali 4068
 .class public final Lcom/broadcom/bt/service/btcmservice/Wlcp;
 .super Lcom/tcc/iap2/IIap2Listener$Stub;
 .source "Wlcp.java"
@@ -3858,111 +3858,54 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     return-void
 .end method
 
+# ACC ON after the car was off with the CarPlay link still up: nothing else offers CarPlay then. BTCM repeats ACC ON
+# every 5 s while Bluetooth is busy, so only the first one offers, and the repeats keep the iAP2 state. USB keeps its own.
 .method public static onAccOn()V
-    .registers 6
+    .registers 4
 
-    const/4 v0, 0x0
+    sget-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sCarOff:Z
 
-    sput-boolean v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sCarOff:Z
+    sget v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
 
-    const/4 v1, 0x0
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
 
-    sput-object v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sOff:Ljava/lang/String;
+    const/4 v2, 0x1
 
-    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sReoffer:I
+    if-eq v1, v2, :cond_keep
 
-    sget v2, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+    if-nez v0, :cond_offer
 
-    const/4 v3, 0x1
-
-    if-ne v2, v3, :cond_not_usb
-
-    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->fresh()V
+    :cond_keep
+    sput v1, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
 
     return-void
 
-    :cond_not_usb
-    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sComp:I
+    :cond_offer
+    :try_start
+    const/4 v0, 0x0
 
-    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp$Spp;->fresh()V
+    sput v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sReoffer:I
 
-    :try_start_ao
-    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->switching()Z
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->inst()Lcom/broadcom/bt/service/btcmservice/Wlcp;
+
+    move-result-object v0
+
+    iget-object v0, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mBtcm:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+
+    if-eqz v0, :cond_go
+
+    invoke-virtual {v0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->dK()Z
 
     move-result v0
 
     if-nez v0, :cond_ret
 
-    sget-wide v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->sAaAt:J
+    :cond_go
+    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->reoffer()V
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch_ao
 
-    const-wide/16 v2, 0x0
-
-    cmp-long v4, v0, v2
-
-    if-eqz v4, :cond_aa
-
-    invoke-static {}, Landroid/os/SystemClock;->elapsedRealtime()J
-
-    move-result-wide v2
-
-    sub-long/2addr v2, v0
-
-    const-wide/32 v0, 0xea60
-
-    cmp-long v4, v2, v0
-
-    if-gez v4, :cond_aa
-
-    return-void
-
-    :cond_aa
-    invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->inst()Lcom/broadcom/bt/service/btcmservice/Wlcp;
-
-    move-result-object v0
-
-    iget-object v1, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mCpAddr:Ljava/lang/String;
-
-    if-eqz v1, :cond_ret
-
-    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->held(Ljava/lang/String;)Z
-
-    move-result v2
-
-    if-nez v2, :cond_ret
-
-    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->cpSpp(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_ret
-
-    iget-object v2, v0, Lcom/broadcom/bt/service/btcmservice/Wlcp;->mBtcm:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
-
-    if-eqz v2, :cond_offer
-
-    invoke-virtual {v2}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->dK()Z
-
-    move-result v2
-
-    if-eqz v2, :cond_offer
-
-    return-void
-
-    :cond_offer
-    const-string v1, "WlcpBridge"
-
-    const-string v2, "vehicle on with CarPlay link up: offering CarPlay"
-
-    invoke-static {v1, v2}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
-
-    const-string v1, "car on offer"
-
-    invoke-static {v1}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->ev(Ljava/lang/String;)V
-
-    invoke-direct {v0}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->triggerComp5()V
-    :try_end_ao
-    .catch Ljava/lang/Throwable; {:try_start_ao .. :try_end_ao} :catch_ao
-
+    :cond_ret
     return-void
 
     :catch_ao
@@ -3974,7 +3917,6 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
 
     invoke-static {v1, v2, v0}, Landroid/util/Log;->w(Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)I
 
-    :cond_ret
     return-void
 .end method
 
@@ -4670,8 +4612,7 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     return-void
 .end method
 
-# The driver profile changed: the last driver ending CarPlay on the HU no longer holds it back, and a media
-# reconnect still waiting would reach for the old profile's phone.
+# The first 2 minutes after a profile switch: the new profile's phone may connect without opening its CarPlay link.
 .method static afterProfile()Z
     .registers 6
 
@@ -4705,6 +4646,8 @@ N Lcom/broadcom/bt/service/btcmservice/Wlcp; com/broadcom/bt/service/btcmservice
     return v0
 .end method
 
+# The driver profile changed: the last driver ending CarPlay on the HU no longer holds it back, and a media
+# reconnect still waiting would reach for the old profile's phone.
 .method public static profile()V
     .registers 2
 
