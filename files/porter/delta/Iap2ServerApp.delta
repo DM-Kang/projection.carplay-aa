@@ -1,12 +1,12 @@
 C Lcom/tcc/iap2server/Iap2Service$1;
 K onReceive(Landroid/content/Context;Landroid/content/Intent;)V
 M 487d8cee4cbc0126 0 3
-H 136 136 134 138 c015dd65dccc7a6d 15
+H 136 136 134 138 c015dd65dccc7a6d 20
 const-string v3, "comp"
 const/4 v4, -0x1
 invoke-virtual {p2, v3, v4}, Landroid/content/Intent;->getIntExtra(Ljava/lang/String;I)I
 move-result v3
-if-lez v3, :np_cond_127
+if-lez v3, :np_check_drop
 const-string v4, "serial"
 invoke-virtual {p2, v4}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
 move-result-object v4
@@ -15,6 +15,11 @@ if-eqz v4, :np_cond_122
 invoke-static {v5, v4}, Lcom/tcc/iap2server/Iap2Service;->access$500(Lcom/tcc/iap2server/Iap2Service;Ljava/lang/String;)V
 :np_cond_122
 invoke-static {v5, v3}, Lcom/tcc/iap2server/Iap2Service;->access$600(Lcom/tcc/iap2server/Iap2Service;I)V
+goto/16 38
+:np_check_drop
+if-nez v3, :np_cond_127
+iget-object v5, p0, Lcom/tcc/iap2server/Iap2Service$1;->this$0:Lcom/tcc/iap2server/Iap2Service;
+invoke-static {v5}, Lcom/tcc/iap2server/Iap2Service;->nemDropComp5(Lcom/tcc/iap2server/Iap2Service;)V
 goto/16 38
 :np_cond_127
 H 145 146 143 148 2cd2b870f21d3625 1
@@ -226,6 +231,23 @@ A nemCpStatus(Ljava/lang/String;)V 25
     :cond_ret
     return-void
 .end method
+A nemDropComp5(Lcom/tcc/iap2server/Iap2Service;)V 16
+.method static nemDropComp5(Lcom/tcc/iap2server/Iap2Service;)V
+    .registers 3
+
+    sget v0, Lcom/tcc/iap2server/Iap2Service;->mComponent:I
+
+    const/4 v1, 0x5
+
+    if-ne v0, v1, :cond_ret
+
+    const/4 v0, 0x5
+
+    invoke-static {p0, v0}, Lcom/tcc/iap2server/Iap2Service;->access$700(Lcom/tcc/iap2server/Iap2Service;I)V
+
+    :cond_ret
+    return-void
+.end method
 K onCreate()V
 M 34be12457be3bdaa 0 1
 H 101 101 99 103 9ff15693dfff55ef 2
@@ -283,6 +305,7 @@ R Lcom/tcc/iap2server/Iap2Service; mComponent:I
 R Lcom/tcc/iap2server/Iap2Service; mContext:Landroid/content/Context;
 R Lcom/tcc/iap2server/Iap2Service; mMsgQueue:Ljava/util/concurrent/BlockingQueue;
 R Lcom/tcc/iap2server/Iap2Service; nemCpStatus(Ljava/lang/String;)V
+R Lcom/tcc/iap2server/Iap2Service; nemDropComp5(Lcom/tcc/iap2server/Iap2Service;)V
 R Lcom/tcc/iap2server/Iap2Service; stripWifiSsid(Ljava/lang/String;)Ljava/lang/String;
 R Ljava/lang/InterruptedException; printStackTrace()V
 R Ljava/lang/String; charAt(I)C
