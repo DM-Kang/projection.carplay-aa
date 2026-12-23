@@ -12,7 +12,7 @@
 # @@ -30,4 +32,5 @@
 #  goto :goto_a
 #  :sswitch_32
-# +invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
+# +invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onAccOn()V
 #  const-string v0, "DriveAccMode::: ACC ON"
 #  sget-object v1, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 # @@ -75,4 +78,5 @@
@@ -60,7 +60,7 @@ sget-object v0, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/ser
 invoke-virtual {v0}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->btcmSetHiddenMode()Z
 goto :goto_a
 :sswitch_3d
-invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onVehicleOn()V
+invoke-static {}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->onAccOn()V
 const-string v0, "DriveAccMode::: ACC ON"
 sget-object v1, Lcom/broadcom/bt/service/btcmservice/E;->an:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
 invoke-static {v0, v1}, Lcom/broadcom/bt/service/btcmservice/E;->b(Ljava/lang/String;Landroid/content/Context;)V
