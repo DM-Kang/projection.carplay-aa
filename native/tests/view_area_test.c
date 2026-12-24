@@ -183,9 +183,11 @@ static void run(const char *text, O displays, int index, const char *want)
 int main(void)
 {
     static const struct { const char *text; int index; } rules[] = {
-        {"", -1}, {"carplay_scale=0\n", 0}, {"logging=0\ncarplay_scale=6", 6}, {"carplay_scale=1\r\n", 1}, {"carplay_scale=3\n", -1},
-        {"carplay_scale=7\n", -1}, {"carplay_scale=12\n", -1}, {"carplay_scale=\n", -1}, {"xcarplay_scale=0\ncarplay_scaled=1\n", -1},
-        {"carplay_scale=2\ncarplay_scale=5\n", 2}, /* the first line, as CarPlayScale.read */
+        {"", -1}, {"carplay_scale=0\n", 0}, {"logging=0\ncarplay_scale=6", 6}, {"carplay_scale=1\r\n", 1}, {"carplay_scale=5\n", -1},
+        {"carplay_scale=3\n", 3}, {"carplay_scale=10\n", 10}, {"carplay_scale=10", 10}, {"carplay_scale=10\r\n", 10}, {"carplay_scale=11\n", -1},
+        {"carplay_scale=100\n", -1}, {"carplay_scale=1x\n", -1}, {"scale_mode=0\nscale_global=10\ncarplay_scale=1\n", 10},
+        {"carplay_scale=7\n", 7}, {"carplay_scale=12\n", -1}, {"carplay_scale=\n", -1}, {"xcarplay_scale=0\ncarplay_scaled=1\n", -1},
+        {"carplay_scale=2\ncarplay_scale=6\n", 2}, /* the first line, as CarPlayScale.read */
         {"scale_mode=0\nscale_global=6\ncarplay_scale=1\n", 6}, {"scale_mode=1\nscale_global=6\ncarplay_scale=1\n", 1},
         {"scale_global=6\ncarplay_scale=1\n", 1}, {"scale_mode=0\ncarplay_scale=1\n", 1},
         {"scale_mode=0\nscale_global=x\ncarplay_scale=1\n", -1}, /* a bad global line is 100%, not the phone's own */
