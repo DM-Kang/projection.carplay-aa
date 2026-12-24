@@ -398,24 +398,22 @@ check "native restore retries and clears the state" 'grep -q "^native $" "$W/app
 EPP=$W/epp
 EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
 check "post.sh registers the projection_net switch" 'grep -qx "choices=Auto|Built-in|External adapter" "$EPP/switches/projection_net" && grep -qx "package=projection.carplay-aa" "$EPP/switches/projection_net"'
-STOPS="choices=50%|60%|70%|80%|90%|100%|110%|120%|130%|140%|150%"
-check "post.sh registers both scale switches" 'grep -qx "$STOPS" "$EPP/switches/carplay_scale" && grep -qx "ui=scale" "$EPP/switches/carplay_scale" && grep -qx "role=apple" "$EPP/switches/carplay_scale" && grep -qx "default=5" "$EPP/switches/carplay_scale" && grep -qx "$STOPS" "$EPP/switches/aa_scale" && grep -qx "default=5" "$EPP/switches/aa_scale" && grep -qx "role=android" "$EPP/switches/aa_scale"'
-check "post.sh, nothing saved: the settings file holds only the stops marker" '[ "$(cat "$EPP/settings")" = "scale_stops=11" ]'
-# saved under the seven stops (70%..130%), last line without a newline, as an update from 1.0.24 finds it
-printf 'logging=0\nprojection_net=2\ncarplay_scale=3\naa_scale=6\nscale_mode=0\nscale_global=0\ntbt=1' > "$EPP/settings"
+check "post.sh registers both scale switches" 'grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/carplay_scale" && grep -qx "ui=scale" "$EPP/switches/carplay_scale" && grep -qx "role=apple" "$EPP/switches/carplay_scale" && grep -qx "default=3" "$EPP/switches/carplay_scale" && grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/aa_scale" && grep -qx "role=android" "$EPP/switches/aa_scale"'
+check "post.sh, nothing saved: no settings file is made" '[ ! -e "$EPP/settings" ]'
+# saved by a 1.0.26 test build (50%..150%), last line without a newline
+printf 'logging=0\nprojection_net=2\nscale_stops=11\ncarplay_scale=5\naa_scale=10\nscale_mode=0\nscale_global=0\ntbt=1' > "$EPP/settings"
 EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
 MOVED="logging=0
 projection_net=2
-carplay_scale=5
-aa_scale=8
+carplay_scale=3
+aa_scale=6
 scale_mode=0
-scale_global=2
-tbt=1
-scale_stops=11"
-check "post.sh moves saved 70%..130% indexes up two and leaves the other lines" '[ "$(cat "$EPP/settings")" = "$MOVED" ]'
+scale_global=0
+tbt=1"
+check "post.sh moves the test builds' 50%..150% indexes back and leaves the other lines" '[ "$(cat "$EPP/settings")" = "$MOVED" ]'
 inode=$(stat -c %i "$EPP/settings")
 EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
-check "post.sh run again moves nothing and does not rewrite the file" '[ "$(cat "$EPP/settings")" = "$MOVED" ] && [ "$(stat -c %i "$EPP/settings")" = "$inode" ] && [ ! -e "$EPP/settings.new" ]'
+check "post.sh leaves 70%..130% indexes alone" '[ "$(cat "$EPP/settings")" = "$MOVED" ] && [ "$(stat -c %i "$EPP/settings")" = "$inode" ] && [ ! -e "$EPP/settings.new" ]'
 mkdir -p "$EPP/state" "$EXTNET_IFDIR/wlan0"
 echo "external tether old" > "$EPP/state/projection_net"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"

@@ -10,11 +10,10 @@
 
 /* ---- the setting, read for each answer. The same rules as epp/CarPlayScale. ---- */
 
-/* the value of the first "key=" line: a one or two digit number, 100 for anything else, -1 without the line */
+/* the value of the first "key=" line: 0..9, 10 for anything else, -1 without the line */
 static int setting(const char *b, long n, const char *key)
 {
     long i, j, k;
-    int v;
     for (i = 0; i < n; i++) {
         if (i && b[i - 1] != '\n')
             continue;
@@ -23,21 +22,20 @@ static int setting(const char *b, long n, const char *key)
         if (key[k] || j >= n || b[j] != '=')
             continue;
         j++;
-        for (v = 0, k = j; j < n && j < k + 2 && b[j] >= '0' && b[j] <= '9'; j++)
-            v = v * 10 + b[j] - '0';
-        return j == k || (j < n && b[j] > ' ') ? 100 : v;
+        if (j >= n || b[j] < '0' || b[j] > '9' || (j + 1 < n && b[j + 1] > ' '))
+            return 10;
+        return b[j] - '0';
     }
     return -1;
 }
 
-/* 0..10 = 50%..150%; 5, no line and anything else = 100% */
-#define STOCK 5
+/* 0..6 = 70%..130%; 3, no line and anything else = 100% */
 static int scale_index(const char *b, long n)
 {
     int v = setting(b, n, "scale_mode") == 0 ? setting(b, n, "scale_global") : -1;
     if (v < 0)
         v = setting(b, n, "carplay_scale");
-    return v >= 0 && v <= 10 ? v : STOCK;
+    return v >= 0 && v <= 6 ? v : 3;
 }
 
 typedef const void *CF;
@@ -90,7 +88,7 @@ static int chosen(void)
     char b[4096];
     long n = 0, r, fd = sys3(5, (long)"/data/nemesis/epp/settings", 0, 0); /* open */
     if (fd < 0)
-        return STOCK;
+        return 3;
     while (n < (long)sizeof b && (r = sys3(3, fd, (long)(b + n), (long)sizeof b - n)) > 0) /* read */
         n += r;
     sys3(6, fd, 0, 0); /* close */
@@ -103,7 +101,7 @@ __attribute__((visibility("hidden"))) void view_area(CF info)
     CF displays, first, w, h, out, copy, areas, area, safe, adjacent, yes, no;
     long i, n;
     int index = chosen();
-    if (index == STOCK || !is(info, T_DICT_TYPE))
+    if (index == 3 || !is(info, T_DICT_TYPE))
         return;
     displays = get(info, &K_displays);
     if (!is(displays, T_ARRAY_TYPE) || (n = FN(T_COUNT, long (*)(CF))(displays)) < 1)
