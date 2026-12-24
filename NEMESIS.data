@@ -9,9 +9,9 @@ short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
-- Custom Scaling, 70% to 130%
+- Custom Scaling, 50% to 150%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="CarPlay Scale now resizes full-screen CarPlay too"
+changelog="Custom Scaling: full-screen CarPlay too, and 50% to 150%"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -40,7 +40,7 @@ postuninstall=scripts/postun.sh
 ;   gate). The feature comes from wireless.projection on these wired-only units; the wireless branch kept 1920 while
 ;   the view and the declared physical width were split-sized, so touches were off.
 ; - DiPO: Custom Scaling scales the three physical sizes updateLCDPhysicalSize (e/a/i.nb) stores: the panel's width,
-;   its split-screen width (0.67 of it) and its height, each through epp/CarPlayScale.mm, 70% to 130% in steps of 10.
+;   its split-screen width (0.67 of it) and its height, each through epp/CarPlayScale.mm, 50% to 150% in steps of 10.
 ;   100% stores what stock stores. Up to 1.0.24 only the 0.67 constant was scaled, which is the split-screen width:
 ;   with split screen off DiPO reports the panel's own width, so full-screen CarPlay never changed, and the height
 ;   was never scaled. The 243 mm test that decides whether there is a split width still sees the panel's own width.
