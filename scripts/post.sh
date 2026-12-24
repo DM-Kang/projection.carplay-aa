@@ -46,3 +46,22 @@ print -r -- "$t" > "$D/switches/aa_scale.new"
 [ -s "$D/switches/aa_scale.new" ] || exit 1
 chmod 644 "$D/switches/aa_scale.new" || exit 1
 mv "$D/switches/aa_scale.new" "$D/switches/aa_scale"
+# The 1.0.26 test builds had eleven stops, 50%..150%, and marked their saved indexes with scale_stops=11.
+# Those move down two, once, so they keep their percent; 50%, 60%, 140% and 150% become the nearest end.
+S=$D/settings
+if grep -q '^scale_stops=' "$S" 2>/dev/null; then
+    : > "$S.new" || exit 1
+    while IFS= read -r l || [ -n "$l" ]; do
+        case $l in
+        scale_stops=*) continue ;;
+        carplay_scale=[0-9] | aa_scale=[0-9] | scale_global=[0-9] | carplay_scale=10 | aa_scale=10 | scale_global=10)
+            i=$((${l#*=} - 2))
+            [ $i -lt 0 ] && i=0
+            [ $i -gt 6 ] && i=6
+            l=${l%=*}=$i ;;
+        esac
+        print -r -- "$l" || exit 1
+    done < "$S" >> "$S.new" || exit 1
+    chmod 644 "$S.new" || exit 1
+    mv "$S.new" "$S" || exit 1
+fi

@@ -99,10 +99,20 @@ adb logcat -b events -v time -d | grep 1313164544
 
 ## Custom Scaling
 
-On a wide screen the car tells the iPhone the picture is 0.67 of the panel's width, which is the
-1280-wide stream on a 1920-wide panel. Custom Scaling changes that in steps of 10%, from 70% to 130%.
-100% keeps 0.67. A larger percent reports a smaller width, so the picture draws larger. DiPO reads it
-when it starts, for a wired session and a wireless one. The width method is not the wireless branch.
+The car tells the iPhone how large the picture is in millimetres: the panel's width and height, or with
+split screen on, 0.67 of the width (the 1280-wide stream on a 1920-wide panel). Custom Scaling divides
+all of them by the chosen percent, in steps of 10% from 70% to 130%. 100% reports the panel as it is.
+A larger percent reports a smaller panel, so CarPlay draws larger. DiPO reads the setting when it
+starts, for a wired session and a wireless one, so a change needs a head unit restart.
+
+At any size other than 100%, the car also describes the screen to the iPhone as one full-screen view area with
+the dock at the side. In the car tests so far, CarPlay followed the size only with one. This part is in
+`libCarPlayCore` (`native/livepatch/view_area.c`); the log line `CarPlay Scale: view area added to /info` shows
+it ran. With CarPlay Ultra, which describes the screen itself, that description is kept.
+
+Up to 1.0.24 only the split-screen width was scaled, so full-screen CarPlay did not change. To check a
+unit, look for `updateLCDPhysicalSize()` in the log when CarPlay starts: `physical_width_ssoff` and
+`physical_width_sson` are the scaled sizes, `lcdInfo[4]` is the panel's own width.
 
 Android Auto uses the same stops. The wide offer is 1920×720 at 240 dpi. 100% leaves that density
 alone, and a larger percent raises it. `HKMC_GPM` reads it when it offers a video size, for both transports.
@@ -120,7 +130,9 @@ patched Bluetooth tree the pack is made from.
 ## Tests
 
 `bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external-ap/adapter and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
-`bash native/tests/scale_test.sh` checks the CarPlay width steps against the stock 0.67, including the packed smali.
+`bash native/tests/scale_test.sh` checks the CarPlay size steps, and that the packed smali has every method the patch calls.
+`python3 -I native/tests/view_test.py` runs the view area's code on a PC, and with `UNIVERSAL=<dir with tgt/<build>/system/lib>` checks
+that the patch fits every stock `libCarPlayCore.so` there.
 `bash native/tests/aa_test.sh` checks the Android Auto density steps against 240 dpi, including the packed smali.
 
 ## Building

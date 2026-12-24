@@ -4,14 +4,14 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.25
+package-version=1.0.27
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 - Custom Scaling, 70% to 130%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="USB Wi-Fi adapters: the adapter package must now support tether"
+changelog="CarPlay Scale now resizes full-screen CarPlay too"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -40,10 +40,17 @@ postuninstall=scripts/postun.sh
 ; - DiPO: split screen streams CarPlay 1280 wide on wireless too (e/a/i.mU dropped its isSupportWirelessCarPlay
 ;   gate). The feature comes from wireless.projection on these wired-only units; the wireless branch kept 1920 while
 ;   the view and the declared physical width were split-sized, so touches were off.
-; - DiPO: wide-screen physical width (e/a/i.nb) was multiplied by (double) 0.67f, the 1280-of-1920
-;   picture. Custom Scaling replaces that constant. 100% keeps 0.67. 70% to 130% in steps of 10 scale
-;   it (epp/CarPlayScale). nb() is not the wireless branch (that was mU). Wired and wireless both read
-;   it once, when DiPO starts.
+; - DiPO: Custom Scaling scales the three physical sizes updateLCDPhysicalSize (e/a/i.nb) stores: the panel's width,
+;   its split-screen width (0.67 of it) and its height, each through epp/CarPlayScale.mm, 70% to 130% in steps of 10.
+;   100% stores what stock stores. Up to 1.0.24 only the 0.67 constant was scaled, which is the split-screen width:
+;   with split screen off DiPO reports the panel's own width, so full-screen CarPlay never changed, and the height
+;   was never scaled. The 243 mm test that decides whether there is a split width still sees the panel's own width.
+;   Wired and wireless both read the setting once, when DiPO starts.
+;   libCarPlayCore: at a size other than 100%, the display in the /info answer also gets one full-screen view area with the dock
+;   at the side (native/livepatch/view_area.c). In car tests the size in mm alone was hard to see on an Ioniq 5 (carplay-aa#40)
+;   and worked on a Niro EV and an EV6 together with a view area (carplay-aa#38). The code sits in the zero bytes after the first
+;   segment and hooks the call that sends the answer, so CarPlay Ultra's patch still goes on top; a display that already has view
+;   areas (Ultra's) is left alone. A library it does not fit gets the other core patches without it.
 ; - DiPO: the iAP2 Now Playing, call state and telephony updates were started only for USB sessions (e/b.e(I) skips
 ;   Wireless, on every corpus build, Korean factory-wireless ones too), so a wireless session showed "Apple CarPlay
 ;   is running" with no song. When a wireless session starts (e/m.onSessionStarted), e/b.nemNowPlaying stops and
@@ -93,7 +100,7 @@ postuninstall=scripts/postun.sh
 ; - Android Auto navigation bridge (native/livepatch/nav_bridge.c, applied by projection.turn-by-turn's recv kind): the trip call
 ;   (onNextTurnDistance, units 0x100) also carries 0x10000 while destinations[0] of the last NavigationState (0x8006) has Google Maps'
 ;   charger field 2 with power above 50 kW; for projection.ev-routing. The bridge keeps that in one word of a new zero page of the
-;   receiver's writable segment. The tool in this package doesn't apply recv; bin/livepatch here is the build before this change.
+;   receiver's writable segment. The tool in this package doesn't apply recv.
 ; Native sources: native/converter.c, native/livepatch/.
 ; Keep ConnectivitySSID/PSK equal to the external adapter's when projection_net selects it. The adapter's
 ; root service/postinstall brings up an interface named tether and writes /data/nemesis/epp/external-ap

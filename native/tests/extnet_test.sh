@@ -399,6 +399,21 @@ EPP=$W/epp
 EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
 check "post.sh registers the projection_net switch" 'grep -qx "choices=Auto|Built-in|External adapter" "$EPP/switches/projection_net" && grep -qx "package=projection.carplay-aa" "$EPP/switches/projection_net"'
 check "post.sh registers both scale switches" 'grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/carplay_scale" && grep -qx "ui=scale" "$EPP/switches/carplay_scale" && grep -qx "role=apple" "$EPP/switches/carplay_scale" && grep -qx "default=3" "$EPP/switches/carplay_scale" && grep -qx "choices=70%|80%|90%|100%|110%|120%|130%" "$EPP/switches/aa_scale" && grep -qx "role=android" "$EPP/switches/aa_scale"'
+check "post.sh, nothing saved: no settings file is made" '[ ! -e "$EPP/settings" ]'
+# saved by a 1.0.26 test build (50%..150%), last line without a newline
+printf 'logging=0\nprojection_net=2\nscale_stops=11\ncarplay_scale=5\naa_scale=10\nscale_mode=0\nscale_global=0\ntbt=1' > "$EPP/settings"
+EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
+MOVED="logging=0
+projection_net=2
+carplay_scale=3
+aa_scale=6
+scale_mode=0
+scale_global=0
+tbt=1"
+check "post.sh moves the test builds' 50%..150% indexes back and leaves the other lines" '[ "$(cat "$EPP/settings")" = "$MOVED" ]'
+inode=$(stat -c %i "$EPP/settings")
+EPP_ROOT=$EPP $SH "$ROOT/scripts/post.sh"
+check "post.sh leaves 70%..130% indexes alone" '[ "$(cat "$EPP/settings")" = "$MOVED" ] && [ "$(stat -c %i "$EPP/settings")" = "$inode" ] && [ ! -e "$EPP/settings.new" ]'
 mkdir -p "$EPP/state" "$EXTNET_IFDIR/wlan0"
 echo "external tether old" > "$EPP/state/projection_net"
 echo "ssid=old" > "$EPP/state/ext-ap.conf"

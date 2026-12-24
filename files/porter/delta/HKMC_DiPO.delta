@@ -881,37 +881,27 @@ A sessEnd()V 15
 F mSess:Z 1
 .field private mSess:Z
 E
-N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
+N Lepp/CarPlayScale; epp/CarPlayScale.smali 290
 .class public final Lepp/CarPlayScale;
 .super Ljava/lang/Object;
 .source "CarPlayScale.java"
 
 
 # static fields
-.field private static final F:D
+.field private static final P:I
 
 .field static final PCT:[I
-
-.field static final STOCK:D
 
 
 # direct methods
 .method static constructor <clinit>()V
     .registers 3
 
-    const-wide v0, 0x3fe570a3e0000000L
-
-    invoke-static {v0, v1}, Ljava/lang/Double;->longBitsToDouble(J)D
-
-    move-result-wide v0
-
-    sput-wide v0, Lepp/CarPlayScale;->STOCK:D
-
     const/4 v0, 0x7
 
     new-array v0, v0, [I
 
-    fill-array-data v0, :array_pct
+    fill-array-data v0, :array_26
 
     sput-object v0, Lepp/CarPlayScale;->PCT:[I
 
@@ -937,15 +927,17 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
 
     move-result-object v0
 
-    invoke-static {v0}, Lepp/CarPlayScale;->from(Ljava/lang/String;)D
+    invoke-static {v0}, Lepp/CarPlayScale;->percent(Ljava/lang/String;)I
 
-    move-result-wide v0
+    move-result v0
 
-    sput-wide v0, Lepp/CarPlayScale;->F:D
+    sput v0, Lepp/CarPlayScale;->P:I
 
     return-void
 
-    :array_pct
+    nop
+
+    :array_26
     .array-data 4
         0x46
         0x50
@@ -965,14 +957,6 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
     return-void
 .end method
 
-.method public static factor()D
-    .registers 2
-
-    sget-wide v0, Lepp/CarPlayScale;->F:D
-
-    return-wide v0
-.end method
-
 .method static chosen(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
     .registers 4
 
@@ -980,22 +964,56 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
 
     invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
 
-    move-result v0
+    move-result p0
 
-    if-eqz v0, :own
+    if-eqz p0, :cond_b
 
-    if-eqz p1, :own
+    if-eqz p1, :cond_b
 
     return-object p1
 
-    :own
+    :cond_b
     return-object p2
+.end method
+
+.method public static mm(I)I
+    .registers 2
+
+    sget v0, Lepp/CarPlayScale;->P:I
+
+    invoke-static {p0, v0}, Lepp/CarPlayScale;->mm(II)I
+
+    move-result p0
+
+    return p0
+.end method
+
+.method static mm(II)I
+    .registers 3
+
+    const/16 v0, 0x64
+
+    if-ne p1, v0, :cond_5
+
+    goto :goto_b
+
+    :cond_5
+    mul-int/lit8 p0, p0, 0x64
+
+    div-int/lit8 v0, p1, 0x2
+
+    add-int/2addr p0, v0
+
+    div-int/2addr p0, p1
+
+    :goto_b
+    return p0
 .end method
 
 .method static percent(Ljava/lang/String;)I
     .registers 3
 
-    if-eqz p0, :stock
+    if-eqz p0, :cond_1a
 
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
@@ -1003,61 +1021,32 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
 
     const/4 v1, 0x1
 
-    if-ne v0, v1, :stock
+    if-ne v0, v1, :cond_1a
 
     const/4 v0, 0x0
 
     invoke-virtual {p0, v0}, Ljava/lang/String;->charAt(I)C
 
-    move-result v0
+    move-result p0
 
-    add-int/lit8 v0, v0, -0x30
+    add-int/lit8 p0, p0, -0x30
 
-    if-ltz v0, :stock
+    if-ltz p0, :cond_1a
 
-    const/4 v1, 0x7
+    sget-object v0, Lepp/CarPlayScale;->PCT:[I
 
-    if-ge v0, v1, :stock
+    array-length v1, v0
 
-    sget-object v1, Lepp/CarPlayScale;->PCT:[I
+    if-ge p0, v1, :cond_1a
 
-    aget v0, v1, v0
+    aget p0, v0, p0
 
-    return v0
+    return p0
 
-    :stock
-    const/16 v0, 0x64
+    :cond_1a
+    const/16 p0, 0x64
 
-    return v0
-.end method
-
-.method static from(Ljava/lang/String;)D
-    .registers 6
-
-    invoke-static {p0}, Lepp/CarPlayScale;->percent(Ljava/lang/String;)I
-
-    move-result v4
-
-    const/16 v0, 0x64
-
-    if-ne v4, v0, :scaled
-
-    sget-wide v0, Lepp/CarPlayScale;->STOCK:D
-
-    return-wide v0
-
-    :scaled
-    sget-wide v0, Lepp/CarPlayScale;->STOCK:D
-
-    const-wide v2, 0x4059000000000000L
-
-    mul-double v0, v0, v2
-
-    int-to-double v2, v4
-
-    div-double v0, v0, v2
-
-    return-wide v0
+    return p0
 .end method
 
 .method private static read(Ljava/lang/String;)Ljava/lang/String;
@@ -1065,7 +1054,6 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
 
     const/4 v0, 0x0
 
-    .line 36
     :try_start_1
     new-instance v1, Ljava/io/BufferedReader;
 
@@ -1077,32 +1065,26 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
 
     invoke-direct {v1, v2}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;)V
     :try_end_d
-    .catch Ljava/lang/Exception; {:try_start_1 .. :try_end_d} :catch_4e
-    .catchall {:try_start_1 .. :try_end_d} :catchall_47
+    .catch Ljava/lang/Exception; {:try_start_1 .. :try_end_d} :catch_4c
+    .catchall {:try_start_1 .. :try_end_d} :catchall_45
 
-    .line 37
     :cond_d
     :try_start_d
     invoke-virtual {v1}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
 
     move-result-object v2
 
-    if-eqz v2, :cond_3e
+    if-eqz v2, :cond_3c
 
-    .line 38
     new-instance v3, Ljava/lang/StringBuilder;
 
     invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
 
     invoke-virtual {v3, p0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    move-result-object v3
-
     const-string v4, "="
 
     invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v3
 
     invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 
@@ -1114,7 +1096,6 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
 
     if-eqz v3, :cond_d
 
-    .line 39
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
     move-result p0
@@ -1128,67 +1109,67 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 309
     invoke-virtual {p0}, Ljava/lang/String;->trim()Ljava/lang/String;
 
     move-result-object p0
-    :try_end_3a
-    .catch Ljava/lang/Exception; {:try_start_d .. :try_end_3a} :catch_45
-    .catchall {:try_start_d .. :try_end_3a} :catchall_42
+    :try_end_38
+    .catch Ljava/lang/Exception; {:try_start_d .. :try_end_38} :catch_43
+    .catchall {:try_start_d .. :try_end_38} :catchall_40
 
-    .line 45
-    :try_start_3a
+    :try_start_38
     invoke-virtual {v1}, Ljava/io/BufferedReader;->close()V
-    :try_end_3d
-    .catch Ljava/lang/Exception; {:try_start_3a .. :try_end_3d} :catch_3d
+    :try_end_3b
+    .catch Ljava/lang/Exception; {:try_start_38 .. :try_end_3b} :catch_3b
 
-    :catch_3d
+    :catch_3b
     return-object p0
 
-    :cond_3e
-    :goto_3e
-    :try_start_3e
+    :cond_3c
+    :goto_3c
+    :try_start_3c
     invoke-virtual {v1}, Ljava/io/BufferedReader;->close()V
-    :try_end_41
-    .catch Ljava/lang/Exception; {:try_start_3e .. :try_end_41} :catch_52
+    :try_end_3f
+    .catch Ljava/lang/Exception; {:try_start_3c .. :try_end_3f} :catch_51
 
-    goto :goto_52
+    goto :goto_51
 
-    :catchall_42
+    :catchall_40
     move-exception p0
 
     move-object v0, v1
 
-    goto :goto_48
+    goto :goto_46
 
-    :catch_45
+    :catch_43
     nop
 
-    goto :goto_4f
+    goto :goto_4e
 
-    :catchall_47
+    :catchall_45
     move-exception p0
 
-    :goto_48
-    if-eqz v0, :cond_4d
+    :goto_46
+    if-eqz v0, :cond_4b
 
-    :try_start_4a
+    :try_start_48
     invoke-virtual {v0}, Ljava/io/BufferedReader;->close()V
-    :try_end_4d
-    .catch Ljava/lang/Exception; {:try_start_4a .. :try_end_4d} :catch_4d
+    :try_end_4b
+    .catch Ljava/lang/Exception; {:try_start_48 .. :try_end_4b} :catch_4b
 
-    .line 48
-    :catch_4d
-    :cond_4d
+    :catch_4b
+    :cond_4b
     throw p0
 
-    :catch_4e
+    :catch_4c
+    nop
+
     move-object v1, v0
 
-    :goto_4f
-    if-eqz v1, :cond_52
+    :goto_4e
+    if-eqz v1, :cond_51
 
-    goto :goto_3e
+    goto :goto_3c
 
-    :catch_52
-    :cond_52
-    :goto_52
+    :catch_51
+    :cond_51
+    :goto_51
     return-object v0
 .end method
 C Lcom/daudio/app/dipo/e/a/i;
@@ -1196,10 +1177,19 @@ K mU()I
 M 9f11b946e4aaacdb 0 1
 H 17 21 15 23 d5d314347a290f9c 0
 K nb()V
-M c1f297c82b50a06b 0 1
-H 19 20 17 22 19c4f2c48c921a12 2
-invoke-static {}, Lepp/CarPlayScale;->factor()D
-move-result-wide v3
+M c1f297c82b50a06b 0 4
+H 10 10 8 12 d8995f2a521767c3 3
+move v4, v1
+invoke-static {v1}, Lepp/CarPlayScale;->mm(I)I
+move-result v1
+H 15 15 13 17 4aaa45339bedea5b 2
+invoke-static {v2}, Lepp/CarPlayScale;->mm(I)I
+move-result v2
+H 16 16 14 18 eb638c97bd090056 1
+move v1, v4
+H 24 24 22 26 0d1a94386c4856b1 2
+invoke-static {v1}, Lepp/CarPlayScale;->mm(I)I
+move-result v1
 E
 C Lcom/daudio/app/dipo/service/DipoService;
 A panelOff()Z 59
