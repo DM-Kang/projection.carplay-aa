@@ -9,11 +9,11 @@ import java.io.FileReader;
  * through mm(). 100% keeps them. A larger percent reports a smaller panel, so CarPlay draws larger.
  * Read once, the first time DiPO's process asks.
  * /data/nemesis/epp/settings: scale_mode=0 uses scale_global, anything else uses carplay_scale.
- * Index 0..6 is 70%..130%. 3, missing or anything else is 100%.
+ * Index 0..10 is 50%..150%. 5, missing or anything else is 100%.
  */
 public final class CarPlayScale {
     /** same stops as AaScale and the Custom Scaling row */
-    static final int[] PCT = {70, 80, 90, 100, 110, 120, 130};
+    static final int[] PCT = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150};
     private static final int P = percent(chosen(read("scale_mode"), read("scale_global"), read("carplay_scale")));
 
     private CarPlayScale() {}
@@ -34,10 +34,13 @@ public final class CarPlayScale {
     }
 
     static int percent(String v) {
-        if (v != null && v.length() == 1) {
-            int i = v.charAt(0) - '0';
-            if (i >= 0 && i < PCT.length) return PCT[i];
-        }
+        if (v != null) // no line is the usual case: it must not depend on what parseInt does with null
+            try {
+                int i = Integer.parseInt(v);
+                if (i >= 0 && i < PCT.length) return PCT[i];
+            } catch (NumberFormatException e) {
+                // not an index: stock
+            }
         return 100;
     }
 

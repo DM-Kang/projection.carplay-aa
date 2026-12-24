@@ -881,7 +881,7 @@ A sessEnd()V 15
 F mSess:Z 1
 .field private mSess:Z
 E
-N Lepp/CarPlayScale; epp/CarPlayScale.smali 290
+N Lepp/CarPlayScale; epp/CarPlayScale.smali 284
 .class public final Lepp/CarPlayScale;
 .super Ljava/lang/Object;
 .source "CarPlayScale.java"
@@ -897,7 +897,7 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 290
 .method static constructor <clinit>()V
     .registers 3
 
-    const/4 v0, 0x7
+    const/16 v0, 0xb
 
     new-array v0, v0, [I
 
@@ -935,10 +935,10 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 290
 
     return-void
 
-    nop
-
     :array_26
     .array-data 4
+        0x32
+        0x3c
         0x46
         0x50
         0x5a
@@ -946,6 +946,8 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 290
         0x6e
         0x78
         0x82
+        0x8c
+        0x96
     .end array-data
 .end method
 
@@ -1013,37 +1015,29 @@ N Lepp/CarPlayScale; epp/CarPlayScale.smali 290
 .method static percent(Ljava/lang/String;)I
     .registers 3
 
-    if-eqz p0, :cond_1a
+    if-eqz p0, :cond_10
 
-    invoke-virtual {p0}, Ljava/lang/String;->length()I
-
-    move-result v0
-
-    const/4 v1, 0x1
-
-    if-ne v0, v1, :cond_1a
-
-    const/4 v0, 0x0
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->charAt(I)C
+    :try_start_2
+    invoke-static {p0}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
 
     move-result p0
 
-    add-int/lit8 p0, p0, -0x30
-
-    if-ltz p0, :cond_1a
+    if-ltz p0, :cond_10
 
     sget-object v0, Lepp/CarPlayScale;->PCT:[I
 
     array-length v1, v0
 
-    if-ge p0, v1, :cond_1a
+    if-ge p0, v1, :cond_10
 
     aget p0, v0, p0
+    :try_end_f
+    .catch Ljava/lang/NumberFormatException; {:try_start_2 .. :try_end_f} :catch_10
 
     return p0
 
-    :cond_1a
+    :catch_10
+    :cond_10
     const/16 p0, 0x64
 
     return p0

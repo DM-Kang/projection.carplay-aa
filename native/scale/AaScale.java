@@ -6,11 +6,11 @@ import java.io.FileReader;
 /**
  * Android Auto's UI density. The wide offer is 1920x720 at 240 dpi. 100% leaves that density
  * alone. A larger percent raises it, so the same pixels draw a larger picture. Read when a video
- * size is offered. scale_mode=0 uses scale_global, anything else uses aa_scale. Index 0..6 is
- * 70%..130%, the same stops as CarPlay. 3, missing or anything else is 100%.
+ * size is offered. scale_mode=0 uses scale_global, anything else uses aa_scale. Index 0..10 is
+ * 50%..150%, the same stops as CarPlay. 5, missing or anything else is 100%.
  */
 public final class AaScale {
-    static final int[] PCT = {70, 80, 90, 100, 110, 120, 130};
+    static final int[] PCT = {50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150};
 
     private AaScale() {}
 
@@ -24,10 +24,13 @@ public final class AaScale {
     }
 
     static int percent(String v) {
-        if (v != null && v.length() == 1) {
-            int i = v.charAt(0) - '0';
-            if (i >= 0 && i < PCT.length) return PCT[i];
-        }
+        if (v != null) // no line is the usual case: it must not depend on what parseInt does with null
+            try {
+                int i = Integer.parseInt(v);
+                if (i >= 0 && i < PCT.length) return PCT[i];
+            } catch (NumberFormatException e) {
+                // not an index: stock
+            }
         return 100;
     }
 
