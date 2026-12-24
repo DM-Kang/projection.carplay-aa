@@ -296,16 +296,23 @@ def main():
     assert s.fire_re(gen2) is True
 
     # 2. Repeated failure is bounded to 1 retry without an intervening session
+    # Models DiPO restarting (B() clearing nemStopped) before the second timeout.
     s = DiPOState(methods)
     s.fields["wlcpClient:Z"] = 1
     s.run_method("nemWatch()V")
     gen1 = s.fields["nemGen:I"]
     s.run_method("nemIdle()V")
     assert s.posted_re == [gen1]
+    assert s.stop_calls == 1
+    assert s.fields["nemStopped:Z"] == 1
     assert s.fire_re(gen1) is True
-    # Re-offered connection stalls again before nemSessOn()
+    # Re-offered connection restarts DiPO (B() clears nemStopped) and stalls again before nemSessOn()
+    s.fields["nemStopped:Z"] = 0
     s.run_method("nemWatch()V")
     s.run_method("nemIdle()V")
+    assert s.stop_calls == 2, "Second timeout after DiPO restart must still stop DiPO"
+    assert s.fields["nemStopped:Z"] == 1, "Second timeout must leave nemStopped=1"
+    assert s.fields["nemIdleRetry:Z"] == 0, "Second timeout must not re-arm nemIdleRetry"
     assert s.posted_re == [gen1], "Repeated failure must not post a second nemIdle retry"
 
     # 3. New connection arriving during the 3 s delay cancels the stale retry
@@ -413,7 +420,27 @@ def main():
     assert s.fields["nemIdleRetry:Z"] == 0, "nemIdle() after nemDisconnect() must not arm nemIdleRetry"
     assert s.posted_re == [], "nemIdle() after nemDisconnect() must not post b$Re"
 
-    print("nemidle_retry_test: all 9 scenarios passed")
+    # 10. Two IDLE notifications before the 3 s delayed callback: retry survives and fires once
+    s = DiPOState(methods)
+    s.fields["wlcpClient:Z"] = 1
+    s.run_method("nemWatch()V")
+    gen = s.fields["nemGen:I"]
+    s.run_method("nemIdle()V")
+    assert s.stop_calls == 1
+    assert s.fields["nemStopped:Z"] == 1
+    assert s.fields["nemIdleTries:I"] == 1
+    assert s.fields["nemIdleRetry:Z"] == 1
+    assert s.posted_re == [gen]
+    # Duplicate IDLE arrives while the first 3 s callback is still pending
+    s.run_method("nemIdle()V")
+    assert s.stop_calls == 1, "Duplicate IDLE must not call C() again"
+    assert s.posted_re == [gen], "Duplicate IDLE must not post a second callback"
+    assert s.fields["nemIdleRetry:Z"] == 1, "Duplicate IDLE must not clear pending nemIdleRetry"
+    assert s.fire_re(gen) is True, "Pending retry must survive duplicate IDLE and fire once"
+    assert s.fields["nemIdleRetry:Z"] == 0
+    assert s.fire_re(gen) is False, "Retry must not fire a second time"
+
+    print("nemidle_retry_test: all 10 scenarios passed")
 
 
 if __name__ == "__main__":
