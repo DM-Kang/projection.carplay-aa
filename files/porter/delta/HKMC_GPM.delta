@@ -779,7 +779,7 @@ N Lcom/google/android/projection/sink/ui/NemCam; com/google/android/projection/s
     :cond_done
     return-void
 .end method
-N Lepp/AaScale; epp/AaScale.smali 350
+N Lepp/AaScale; epp/AaScale.smali 354
 .class public final Lepp/AaScale;
 .super Ljava/lang/Object;
 .source "AaScale.java"
@@ -789,7 +789,7 @@ N Lepp/AaScale; epp/AaScale.smali 350
 .method static constructor <clinit>()V
     .registers 1
 
-    const/16 v0, 0xb
+    const/4 v0, 0x7
 
     new-array v0, v0, [I
 
@@ -801,8 +801,6 @@ N Lepp/AaScale; epp/AaScale.smali 350
 
     :array_pct
     .array-data 4
-        0x32
-        0x3c
         0x46
         0x50
         0x5a
@@ -810,8 +808,6 @@ N Lepp/AaScale; epp/AaScale.smali 350
         0x6e
         0x78
         0x82
-        0x8c
-        0x96
     .end array-data
 .end method
 
@@ -909,32 +905,40 @@ N Lepp/AaScale; epp/AaScale.smali 350
 .method static percent(Ljava/lang/String;)I
     .registers 3
 
-    if-eqz p0, :cond_10
+    if-eqz p0, :stock
 
-    :try_start_2
-    invoke-static {p0}, Ljava/lang/Integer;->parseInt(Ljava/lang/String;)I
+    invoke-virtual {p0}, Ljava/lang/String;->length()I
 
-    move-result p0
+    move-result v0
 
-    if-ltz p0, :cond_10
+    const/4 v1, 0x1
 
-    sget-object v0, Lepp/AaScale;->PCT:[I
+    if-ne v0, v1, :stock
 
-    array-length v1, v0
+    const/4 v0, 0x0
 
-    if-ge p0, v1, :cond_10
+    invoke-virtual {p0, v0}, Ljava/lang/String;->charAt(I)C
 
-    aget p0, v0, p0
-    :try_end_f
-    .catch Ljava/lang/NumberFormatException; {:try_start_2 .. :try_end_f} :catch_10
+    move-result v0
 
-    return p0
+    add-int/lit8 v0, v0, -0x30
 
-    :catch_10
-    :cond_10
-    const/16 p0, 0x64
+    if-ltz v0, :stock
 
-    return p0
+    const/4 v1, 0x7
+
+    if-ge v0, v1, :stock
+
+    sget-object v1, Lepp/AaScale;->PCT:[I
+
+    aget v0, v1, v0
+
+    return v0
+
+    :stock
+    const/16 v0, 0x64
+
+    return v0
 .end method
 
 .method static from(Ljava/lang/String;)D
@@ -1199,11 +1203,11 @@ R Ljava/lang/Class; getDeclaredField(Ljava/lang/String;)Ljava/lang/reflect/Field
 R Ljava/lang/Class; getMethod(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;
 R Ljava/lang/Integer; TYPE:Ljava/lang/Class;
 R Ljava/lang/Integer; intValue()I
-R Ljava/lang/Integer; parseInt(Ljava/lang/String;)I
 R Ljava/lang/Integer; valueOf(I)Ljava/lang/Integer;
 R Ljava/lang/Math; round(D)J
 R Ljava/lang/Object; <init>()V
 R Ljava/lang/Object; getClass()Ljava/lang/Class;
+R Ljava/lang/String; charAt(I)C
 R Ljava/lang/String; equals(Ljava/lang/Object;)Z
 R Ljava/lang/String; length()I
 R Ljava/lang/String; startsWith(Ljava/lang/String;)Z

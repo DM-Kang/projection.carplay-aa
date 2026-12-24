@@ -10,22 +10,18 @@ package epp;
 public class T {
     public static void main(String[] args) {
         // a 10.25 inch panel is 243 x 92 mm, 163 mm wide in split screen
-        eq(243, "5", 243);
+        eq(243, "3", 243);
         eq(92, null, 92);
         eq(163, "", 163);
-        eq(243, "11", 243);
-        eq(243, "-1", 243);
-        eq(243, "x", 243);
-        eq(243, "0", 486);
-        eq(92, "0", 184);
-        eq(243, "2", 347);
-        eq(243, "4", 270);
-        eq(243, "6", 221);
-        eq(163, "6", 148);
-        eq(243, "8", 187);
-        eq(243, "10", 162);
-        eq(92, "10", 61);
-        eq(1, "10", 1);
+        eq(243, "9", 243);
+        eq(243, "0", 347);
+        eq(92, "0", 131);
+        eq(243, "2", 270);
+        eq(243, "4", 221);
+        eq(163, "4", 148);
+        eq(243, "6", 187);
+        eq(92, "6", 71);
+        eq(1, "6", 1);
         // this machine has no settings file: the size DiPO stores is the stock one
         if (CarPlayScale.mm(243) != 243) throw new AssertionError("no settings");
         if (!"6".equals(CarPlayScale.chosen("0", "6", "1"))) throw new AssertionError("global");

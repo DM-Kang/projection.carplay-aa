@@ -41,7 +41,7 @@ adb logcat -b events -v time -d | grep 1313164544
 
 The car tells the iPhone how large the picture is in millimetres: the panel's width and height, or with
 split screen on, 0.67 of the width (the 1280-wide stream on a 1920-wide panel). Custom Scaling divides
-all of them by the chosen percent, in steps of 10% from 50% to 150%. 100% reports the panel as it is.
+all of them by the chosen percent, in steps of 10% from 70% to 130%. 100% reports the panel as it is.
 A larger percent reports a smaller panel, so CarPlay draws larger. DiPO reads the setting when it
 starts, for a wired session and a wireless one, so a change needs a head unit restart.
 
@@ -53,9 +53,7 @@ Android Auto uses the same stops. The wide offer is 1920×720 at 240 dpi. 100% l
 alone, and a larger percent raises it. `HKMC_GPM` reads it when it offers a video size, for both transports.
 
 Enhanced Phone Projection 4.1.1 shows one Custom Scaling row. Global stores `scale_mode=0` and
-`scale_global`. Otherwise each phone keeps `aa_scale` and `carplay_scale`. The index is 0..10 for 50%..150%.
-Up to 1.0.24 it was 0..6 for 70%..130%. The install script moves a saved index up two, once, and writes
-`scale_stops=11` in the settings file to say so.
+`scale_global`. Otherwise each phone keeps `aa_scale` and `carplay_scale`. The index is 0..6 for 70%..130%.
 
 ## Bluetooth Java sources
 
