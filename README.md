@@ -6,25 +6,85 @@ A [NEMESIS](https://github.com/xwtk/hmg_nemesis) package (`id=projection.carplay
 
 ## External USB Wi-Fi
 
-For cars without the factory Wi-Fi module, the package also accepts a hotspot from an external USB adapter. The
-`Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or `External adapter`.
-`Auto` uses the built-in module when `wlan0` exists and otherwise the external adapter's `rtwlan0`.
+For cars without the factory Wi-Fi module, or to use a USB adapter instead of it. The driver and the hotspot are the
+adapter package's job; this package only gives the phone the hotspot's name and passphrase, and depends on no particular
+adapter package.
 
-`svc/extnet.sh` reads the external hotspot's SSID and PSK from the HKG package's `hotspot.conf` and calls EWF's
-`NemAp extsync` (wireless.projection 2.0.7 or later). That copies them into the native `ConnectivitySSID` and
-`ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. It also updates the
-projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the owner's hotspot)
-is left alone.
+### For adapter package developers
 
-With `External adapter` explicitly selected, a missing adapter or invalid hotspot/EWF configuration records
+CarPlay decides by the interface's name whether a phone came in over Wi-Fi (`SocketGetInterfaceInfo` in the stock
+`libCarPlayCoreUtils.so`): `wlan0` and `tether` are Wi-Fi, `rndis0` and `ncm0` are USB, and any other name, such as
+`rtwlan0`, is a wired connection, where the sound stays on the phone. So there are two ways to make an adapter work:
+
+| | Be the car's own Wi-Fi | Run your own hotspot |
+|---|---|---|
+| Interface | `wlan0` | `tether` |
+| Hotspot and DHCP | Android's | yours |
+| Tell this package | nothing | write `external-ap` (below) |
+| `Projection Network` | `Auto` or `Built-in` | `Auto` without a `wlan0`, else `External adapter` |
+
+The second way, from the adapter package's root service:
+
+1. Name the interface `tether` while it is still down, for example `ip link set rtwlan0 name tether` before its first
+   `up`. If the car already has a `tether` of its own, leave it alone and write no `external-ap`.
+2. Start a WPA2 hotspot on it and give the phone an address. Any subnet will do that the car does not use.
+   `wireless.projection` 2.0.10 or later opens the firewall for CarPlay on `tether`.
+3. When the hotspot is up, write `/data/nemesis/epp/external-ap`, root-owned, mode `0600`. If `/data/nemesis/epp` does not
+   exist, no projection package is installed and there is nothing to write.
+4. Remove the file when the adapter is unplugged, the hotspot stops, the service starts after a reboot, and in your
+   package's `preuninstall`.
+
+```
+connection=tether
+hotspot=<hotspot name>
+password=<WPA2 passphrase>
+```
+
+```sh
+F=/data/nemesis/epp/external-ap
+( umask 077
+  { print -r -- "connection=tether"
+    print -r -- "hotspot=$SSID"
+    print -r -- "password=$PSK"; } > $F.tmp ) && mv $F.tmp $F
+```
+
+Write a temporary file and rename it, as above: a check that reads a half-written file takes it for invalid and drops
+the adapter until the next one. `connection` must be exactly `tether`; any other or missing value is invalid
+configuration. One pair of quotes around a value is ignored. The service here checks every 10 seconds, so no restart is
+needed after a change. An add-on's app code runs as uid `system` and cannot write the file; a root service or
+postinstall can. The service sets mode `600` again before it applies new credentials.
+
+To check it, look at `Projection Network` on Enhanced Phone Projection's Status tab, and in the log at the line with
+`transportType` when CarPlay starts: it must not say `Wired`. The naming rule is read from the stock library; `tether` has
+not been tried on a car yet.
+
+### How it works
+
+The `Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or
+`External adapter` (Enhanced Phone Projection 4.1 or later; 4.0 shows a checkbox and cannot select
+`External adapter`, but its default `Auto` already uses `tether` on cars without `wlan0`, so no switch change
+is needed there). `Auto` uses the built-in module when `wlan0` exists and otherwise `tether`, once Android is up.
+
+`svc/extnet.sh` reads the external adapter's hotspot name and passphrase from `/data/nemesis/epp/external-ap`
+and calls EWF's `NemAp extsync` (wireless.projection 2.0.10 or later, which also opens the firewall). That copies them into the native
+`ConnectivitySSID` and `ConnectivityPSK`, so iAP2 keeps using `WifiManager` and no extra iAP2 patch is needed. It
+also updates the projection entry in `softap.conf` when the vendor store keeps two networks there. Entry 0 (the
+owner's hotspot) is left alone.
+
+With `External adapter` explicitly selected, a missing adapter or invalid adapter/EWF configuration records
 `external-unavailable adapter` or `external-unavailable config`; a local state-write or `NemAp extsync` failure
 records `external-unavailable sync`. The service clears its temporary/cache files so a later check retries the
-sync, and these failures avoid an automatic native restore. Adapter/config status says settings were left
-unchanged; sync status says retrying because `extsync` may already have applied credentials before a later local
-state write fails. An `external <interface> <ssid>` marker is active only while that interface exists; a missing
-or unreadable marker means waiting for the initial sync. Recovery replaces the failure marker with the normal
-external marker. This is not strict External-only credential enforcement: `Auto` remains the fallback-friendly
-choice when the external hotspot may disappear.
+sync, and these failures keep the retry marker and avoid an automatic native restore. Adapter/config status says
+settings were left unchanged; sync status says retrying because `extsync` may already have applied credentials
+before a later local state write fails. The `external-pending` marker pauses EWF's built-in sync during that work.
+The service writes `external <interface> <ssid>` only after the helper and cache writes succeed. Status reports
+the interface as active when it exists and the committed credentials match the adapter's current configuration.
+A failed sync or native restore is shown as failed and tried again on the next check, even without `wlan0`.
+Before uninstalling, the package makes up to three native restore attempts. If external credentials may still
+be applied, a failed restore stops normal removal and preserves recovery state. A forced removal can proceed
+with that state left on disk. Without an `external-ap` file, `Auto` ignores `tether`. This is not strict
+External-only credential enforcement: `Auto` remains the fallback-friendly choice when the external hotspot may
+disappear.
 
 ## Wireless CarPlay connect log
 
@@ -59,7 +119,7 @@ patched Bluetooth tree the pack is made from.
 
 ## Tests
 
-`bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
+`bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external-ap/adapter and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
 `bash native/tests/scale_test.sh` checks the CarPlay width steps against the stock 0.67, including the packed smali.
 `bash native/tests/aa_test.sh` checks the Android Auto density steps against 240 dpi, including the packed smali.
 
