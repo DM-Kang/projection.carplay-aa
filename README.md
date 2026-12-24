@@ -6,11 +6,33 @@ A [NEMESIS](https://github.com/xwtk/hmg_nemesis) package (`id=projection.carplay
 
 ## External USB Wi-Fi
 
-For cars without the factory Wi-Fi module, the package also accepts a hotspot from an external USB adapter. The
-adapter package brings up an interface named `tether` and writes `/data/nemesis/epp/external-ap`, a root-owned
-`0600` file with one `key=value` per line. The name has to be exactly `tether`: CarPlay counts a connection as Wi-Fi
-only on `wlan0` or `tether`, and takes any other adapter name, such as `rtwlan0`, for a wired one (from reading the
-stock code, not tried on a car yet).
+For cars without the factory Wi-Fi module, or to use a USB adapter instead of it. The driver and the hotspot are the
+adapter package's job; this package only gives the phone the hotspot's name and passphrase, and depends on no particular
+adapter package.
+
+### For adapter package developers
+
+CarPlay decides by the interface's name whether a phone came in over Wi-Fi (`SocketGetInterfaceInfo` in the stock
+`libCarPlayCoreUtils.so`): `wlan0` and `tether` are Wi-Fi, `rndis0` and `ncm0` are USB, and any other name, such as
+`rtwlan0`, is a wired connection, where the sound stays on the phone. So there are two ways to make an adapter work:
+
+| | Be the car's own Wi-Fi | Run your own hotspot |
+|---|---|---|
+| Interface | `wlan0` | `tether` |
+| Hotspot and DHCP | Android's | yours |
+| Tell this package | nothing | write `external-ap` (below) |
+| `Projection Network` | `Auto` or `Built-in` | `Auto` without a `wlan0`, else `External adapter` |
+
+The second way, from the adapter package's root service:
+
+1. Name the interface `tether` while it is still down, for example `ip link set rtwlan0 name tether` before its first
+   `up`. If the car already has a `tether` of its own, leave it alone and write no `external-ap`.
+2. Start a WPA2 hotspot on it and give the phone an address. Any subnet will do that the car does not use.
+   `wireless.projection` 2.0.10 or later opens the firewall for CarPlay on `tether`.
+3. When the hotspot is up, write `/data/nemesis/epp/external-ap`, root-owned, mode `0600`. If `/data/nemesis/epp` does not
+   exist, no projection package is installed and there is nothing to write.
+4. Remove the file when the adapter is unplugged, the hotspot stops, the service starts after a reboot, and in your
+   package's `preuninstall`.
 
 ```
 connection=tether
@@ -18,13 +40,25 @@ hotspot=<hotspot name>
 password=<WPA2 passphrase>
 ```
 
-`/data/nemesis/epp` follows the Enhanced Phone Projection add-on guide conventions (`enhanced.projection`
-`ADDONS.md`); `external-ap` is the new NEMESIS-defined contract for this package. The file must be written by the
-adapter package's root service or postinstall: EPP add-on app code runs as uid `system` and cannot create
-root-owned files in `/data/nemesis/epp`. Write a temporary file in that folder and rename it over `external-ap`: a
-check that reads a half-written file takes it for invalid and drops the adapter until the next one. The service
-sets mode `600` again before it applies new credentials, and the adapter package removes the file when the adapter
-is gone. `connection` must be exactly `tether`; any other or missing value is invalid configuration.
+```sh
+F=/data/nemesis/epp/external-ap
+( umask 077
+  { print -r -- "connection=tether"
+    print -r -- "hotspot=$SSID"
+    print -r -- "password=$PSK"; } > $F.tmp ) && mv $F.tmp $F
+```
+
+Write a temporary file and rename it, as above: a check that reads a half-written file takes it for invalid and drops
+the adapter until the next one. `connection` must be exactly `tether`; any other or missing value is invalid
+configuration. One pair of quotes around a value is ignored. The service here checks every 10 seconds, so no restart is
+needed after a change. An add-on's app code runs as uid `system` and cannot write the file; a root service or
+postinstall can. The service sets mode `600` again before it applies new credentials.
+
+To check it, look at `Projection Network` on Enhanced Phone Projection's Status tab, and in the log at the line with
+`transportType` when CarPlay starts: it must not say `Wired`. The naming rule is read from the stock library; `tether` has
+not been tried on a car yet.
+
+### How it works
 
 The `Projection Network` switch in the Enhanced Phone Projection app selects `Auto`, `Built-in`, or
 `External adapter` (Enhanced Phone Projection 4.1 or later; 4.0 shows a checkbox and cannot select
