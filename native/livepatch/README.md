@@ -20,15 +20,16 @@ livepatch dexsig <odex>              0 if the file is an odex
 | `navtest.c` | Runs the same test vectors on the cave bytes of a patched library on the unit, before the output is accepted. |
 | `nav_gen.h` | Generated: the linked cave and the reference byte windows. Rebuild with `gen_nav.py`. |
 | `gen_nav.py`, `patch_nav_bridge.py`, `patch_any.py`, `locate.py` | Generator and the reference patcher used to check the C implementation byte for byte. |
+| `view_area.c`, `view_area.S`, `gen_view.py`, `view_gen.h` | CarPlay Scale's view area in the `/info` answer, part of the `core` kind. `view_gen.h` is generated: `python3 -I gen_view.py <NDK r27d>/toolchains/llvm/prebuilt/linux-x86_64/bin view_gen.h`. `native/tests/view_test.py` tests it. |
 | `strip_gnu_dynamic.py` | Post-link step for the ARM build. |
 | `test_recv.py`, `test_locate.py` | Regression checks. They need the stock firmware libraries, which are not in this repository. |
 
 ## Build
 
-ARM binary for the unit (NDK r21e), then strip the GNU dynamic section:
+ARM binary for the unit (NDK r27d), then strip the GNU dynamic section:
 
 ```sh
-armv7a-linux-androideabi19-clang -O2 -fPIE -pie -Wall -Wextra -o livepatch livepatch.c navtest.c -ldl
+armv7a-linux-androideabi21-clang -O2 -fPIE -pie -Wl,-z,max-page-size=4096 -Wall -Wextra -o livepatch livepatch.c navtest.c -ldl
 python3 strip_gnu_dynamic.py livepatch
 ```
 
@@ -65,4 +66,4 @@ compile time that the bit is clear of the unit in the low 8, 0x100, 0x200, the p
 of state and position.
 The ARM build is reproducible: the same sources give the same bytes as `bin/livepatch`.
 projection.turn-by-turn's `bin/livepatch` (the only one that applies `recv`) was built with NDK r27d: `armv7a-linux-androideabi21-clang -O2 -fPIE -pie
--Wl,-z,max-page-size=4096 ... livepatch.c navtest.c -ldl`, then `strip_gnu_dynamic.py`. `bin/livepatch` of this package is the earlier r21e build.
+-Wl,-z,max-page-size=4096 ... livepatch.c navtest.c -ldl`, then `strip_gnu_dynamic.py`. `bin/livepatch` of this package was the r21e build up to 1.0.24.

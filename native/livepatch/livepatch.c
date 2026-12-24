@@ -434,10 +434,93 @@ static int scan_core(struct image *im, struct core_hit *h)
     return ST_REFUSE;
 }
 
+/* CarPlay Scale (view_area.c): code in the zero bytes between the first LOAD and the second, reached from the call that sends
+ * the /info answer. No new program header: CarPlay Ultra's patch, which goes on top and hooks the call that builds the
+ * answer, refuses a library with a third LOAD. */
+#include "view_gen.h"
+#define DT_RELSZ 18
+enum { V_SYM, V_GOT, V_PLT };
+/* the order of the T_ names in view_area.c */
+static const struct { int kind; const char *name; } view_calls[] = {
+    {V_SYM, "gLogCategory_AirPlayReceiverCore"}, {V_GOT, "kCFLDictionaryKeyCallBacksCFLTypes"},
+    {V_GOT, "kCFLDictionaryValueCallBacksCFLTypes"}, {V_GOT, "kCFLArrayCallBacksCFLTypes"}, {V_GOT, "kCFLBooleanTrue"},
+    {V_GOT, "kCFLBooleanFalse"}, {V_PLT, "CFDictionaryGetValue"}, {V_PLT, "CFDictionarySetValue"},
+    {V_PLT, "CFDictionarySetInt64"}, {V_PLT, "CFRelease"}, {V_PLT, "CFArrayGetCount"}, {V_PLT, "CFArrayGetValueAtIndex"},
+    {V_PLT, "CFArrayCreateMutable"}, {V_PLT, "CFArrayAppendValue"}, {V_PLT, "CFDictionaryCreateMutable"},
+    {V_PLT, "CFDictionaryApplyFunction"}, {V_PLT, "CFGetTypeID"}, {V_PLT, "CFArrayGetTypeID"},
+    {V_PLT, "CFDictionaryGetTypeID"}, {V_PLT, "LogPrintF"}};
+#define VIEW_CALLS (sizeof view_calls / sizeof view_calls[0])
+
+static int find_plt(const struct image *im, const char *name, uint32_t *plt);
+
+/* the GOT slot relocated against a symbol */
+static int view_got(const struct image *im, const char *name, uint32_t *va)
+{
+    uint32_t rel, sz, str, sym, i, ro, yo, no, s;
+    if (dyn_find(im, DT_REL, &rel) || dyn_find(im, DT_RELSZ, &sz) || dyn_find(im, DT_STRTAB, &str) ||
+        dyn_find(im, DT_SYMTAB, &sym) || va_ok(im, rel, &ro) || va_ok(im, sym, &yo) || sz > im->n - ro)
+        return -1;
+    for (i = 0; i + 8 <= sz; i += 8) {
+        s = r32(im->b + ro + i + 4) >> 8;
+        if (s == 0 || s >= (im->n - yo) / 16 || va_ok(im, str + r32(im->b + yo + s * 16), &no) != 0 ||
+            strcmp((char *)im->b + no, name) != 0)
+            continue;
+        *va = r32(im->b + ro + i);
+        return 0;
+    }
+    return -1;
+}
+
+/* 0, or why the library stays without it. Nothing is written before every check has passed. */
+static const char *patch_view(struct image *im, uint32_t *site, uint32_t *at)
+{
+    /* after bl AirPlayCopyServerInfo: ldr r3,[sp,#28] / mov r5,r0 / cmp r3,#0 / bne / ldr r0,[r9,#4] / mov r1,r8 / mov r2,r5 /
+     * add r3,sp,#28 / <bl: send r2 as the answer> / mov r4,r0 / cbz r5 */
+    static const uint8_t WIN[] = {0x07, 0x9b, 0x05, 0x46, 0x00, 0x2b, 0x45, 0xd1, 0xd9, 0xf8, 0x04, 0x00, 0x41, 0x46, 0x2a, 0x46, 0x07, 0xab};
+    static const uint8_t END[] = {0x04, 0x46, 0x15, 0xb1};
+    struct load a, b, c;
+    uint32_t t[VIEW_CALLS], i, sz, room, send, hits = 0;
+    uint8_t op[4], tail[4];
+    if (nth_load(im, 0, &a) != 0 || nth_load(im, 1, &b) != 0 || nth_load(im, 2, &c) == 0 || a.off != 0 || a.va != 0 ||
+        a.filesz != a.memsz || !(a.flags & PF_X) || b.off <= a.filesz || b.va <= a.filesz || b.off > im->n)
+        return "segments";
+    for (i = 0; i + sizeof WIN + 4 + sizeof END <= a.filesz; i += 2)
+        if (memcmp(im->b + i, WIN, sizeof WIN) == 0 && memcmp(im->b + i + sizeof WIN + 4, END, sizeof END) == 0) {
+            *site = i + sizeof WIN;
+            hits++;
+        }
+    if (hits != 1 || dec_bl(*site, r16(im->b + *site), r16(im->b + *site + 2), 1, &send) != 0 || send >= a.filesz)
+        return "the /info answer's call";
+    *at = (a.filesz + 3) & ~3u;
+    room = b.off < (b.va & ~(ELF_PAGE - 1)) ? b.off : (b.va & ~(ELF_PAGE - 1));
+    if (*at + sizeof view_cave > room)
+        return "no room";
+    for (i = a.filesz; i < *at + sizeof view_cave; i++)
+        if (im->b[i])
+            return "the room is not empty";
+    for (i = 0; i < VIEW_CALLS; i++)
+        if (view_calls[i].kind == V_PLT ? find_plt(im, view_calls[i].name, &t[i])
+            : view_calls[i].kind == V_GOT ? view_got(im, view_calls[i].name, &t[i])
+            : sym_by_name(im, view_calls[i].name, &t[i], &sz) != 0 || t[i] == 0)
+            return view_calls[i].name;
+    if (enc_wide(*site, *at, 1, op) != 0 || enc_wide(*at + VIEW_SEND, send, 0, tail) != 0)
+        return "branch out of range";
+    memcpy(im->b + *at, view_cave, sizeof view_cave);
+    memcpy(im->b + *at + VIEW_SEND, tail, 4);
+    for (i = 0; i < VIEW_CALLS; i++)
+        w32(im->b + *at + VIEW_TABLE + 4 * i, t[i] - (*at + VIEW_TABLE));
+    memcpy(im->b + *site, op, 4);
+    w32(im->b + a.phdr_off + 16, *at + (uint32_t)sizeof view_cave);
+    w32(im->b + a.phdr_off + 20, *at + (uint32_t)sizeof view_cave);
+    return NULL;
+}
+
 static int patch_core(struct image *im)
 {
     struct core_hit h;
     uint8_t op[4];
+    uint32_t site, at;
+    const char *why;
     int st = scan_core(im, &h);
     if (st != ST_STOCK)
         return st;
@@ -447,6 +530,11 @@ static int patch_core(struct image *im)
         memcpy(im->b + h.beq_off, op, 4);
     }
     memcpy(im->b + h.wait_off, READ_WAIT_PATCH, sizeof READ_WAIT_PATCH);
+    /* wireless CarPlay does not need it: a library it does not fit gets the rest */
+    if ((why = patch_view(im, &site, &at)) != NULL)
+        fprintf(stderr, "livepatch: core: without CarPlay Scale's view area: %s\n", why);
+    else
+        printf("core view area 0x%x -> 0x%x fn 0x%x\n", site, at, at + VIEW_FN);
     if (scan_core(im, &h) != ST_ALREADY)
         return ST_REFUSE;
     return ST_STOCK;

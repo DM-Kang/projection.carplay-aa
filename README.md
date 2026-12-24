@@ -45,6 +45,11 @@ all of them by the chosen percent, in steps of 10% from 70% to 130%. 100% report
 A larger percent reports a smaller panel, so CarPlay draws larger. DiPO reads the setting when it
 starts, for a wired session and a wireless one, so a change needs a head unit restart.
 
+At any size other than 100%, the car also describes the screen to the iPhone as one full-screen view area with
+the dock at the side. In the car tests so far, CarPlay followed the size only with one. This part is in
+`libCarPlayCore` (`native/livepatch/view_area.c`); the log line `CarPlay Scale: view area added to /info` shows
+it ran. With CarPlay Ultra, which describes the screen itself, that description is kept.
+
 Up to 1.0.24 only the split-screen width was scaled, so full-screen CarPlay did not change. To check a
 unit, look for `updateLCDPhysicalSize()` in the log when CarPlay starts: `physical_width_ssoff` and
 `physical_width_sson` are the scaled sizes, `lcdInfo[4]` is the panel's own width.
@@ -66,6 +71,8 @@ patched Bluetooth tree the pack is made from.
 
 `bash native/tests/extnet_test.sh` (host only, needs `mksh`: `svc/extnet.sh` against a fake external hotspot and `app_process`, and the switch scripts; CI runs it through `.github/package-test.sh`).
 `bash native/tests/scale_test.sh` checks the CarPlay size steps, and that the packed smali has every method the patch calls.
+`python3 -I native/tests/view_test.py` runs the view area's code on a PC, and with `UNIVERSAL=<dir with tgt/<build>/system/lib>` checks
+that the patch fits every stock `libCarPlayCore.so` there.
 `bash native/tests/aa_test.sh` checks the Android Auto density steps against 240 dpi, including the packed smali.
 
 ## Building

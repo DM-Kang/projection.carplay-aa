@@ -4,7 +4,7 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.26
+package-version=1.0.25
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
@@ -45,6 +45,11 @@ postuninstall=scripts/postun.sh
 ;   with split screen off DiPO reports the panel's own width, so full-screen CarPlay never changed, and the height
 ;   was never scaled. The 243 mm test that decides whether there is a split width still sees the panel's own width.
 ;   Wired and wireless both read the setting once, when DiPO starts.
+;   libCarPlayCore: at a size other than 100%, the display in the /info answer also gets one full-screen view area with the dock
+;   at the side (native/livepatch/view_area.c). In car tests the size in mm alone was hard to see on an Ioniq 5 (carplay-aa#40)
+;   and worked on a Niro EV and an EV6 together with a view area (carplay-aa#38). The code sits in the zero bytes after the first
+;   segment and hooks the call that sends the answer, so CarPlay Ultra's patch still goes on top; a display that already has view
+;   areas (Ultra's) is left alone. A library it does not fit gets the other core patches without it.
 ; - DiPO: the iAP2 Now Playing, call state and telephony updates were started only for USB sessions (e/b.e(I) skips
 ;   Wireless, on every corpus build, Korean factory-wireless ones too), so a wireless session showed "Apple CarPlay
 ;   is running" with no song. When a wireless session starts (e/m.onSessionStarted), e/b.nemNowPlaying stops and
@@ -94,7 +99,7 @@ postuninstall=scripts/postun.sh
 ; - Android Auto navigation bridge (native/livepatch/nav_bridge.c, applied by projection.turn-by-turn's recv kind): the trip call
 ;   (onNextTurnDistance, units 0x100) also carries 0x10000 while destinations[0] of the last NavigationState (0x8006) has Google Maps'
 ;   charger field 2 with power above 50 kW; for projection.ev-routing. The bridge keeps that in one word of a new zero page of the
-;   receiver's writable segment. The tool in this package doesn't apply recv; bin/livepatch here is the build before this change.
+;   receiver's writable segment. The tool in this package doesn't apply recv.
 ; Native sources: native/converter.c, native/livepatch/.
 ; Keep ConnectivitySSID/PSK equal to the external USB hotspot's when projection_net selects it. Option A:
 ; iAP2 keeps reading WifiManager; this only changes the projection credentials, not the owner's hotspot.
