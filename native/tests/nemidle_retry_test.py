@@ -401,7 +401,19 @@ def main():
     s.run_method("nemDisconnect()V")
     assert s.fire_re(gen) is False
 
-    print("nemidle_retry_test: all 8 scenarios passed")
+    # 9. Queued IDLE arriving after nemDisconnect() (e.g. vehicle off) is a no-op
+    s = DiPOState(methods)
+    s.fields["wlcpClient:Z"] = 1
+    s.run_method("nemWatch()V")
+    s.run_method("nemDisconnect()V")
+    stops_after_off = s.stop_calls
+    s.run_method("nemIdle()V")
+    assert s.stop_calls == stops_after_off, "nemIdle() after nemDisconnect() must not call C() again"
+    assert s.fields["nemIdleTries:I"] == 0, "nemIdle() after nemDisconnect() must not consume retry allowance"
+    assert s.fields["nemIdleRetry:Z"] == 0, "nemIdle() after nemDisconnect() must not arm nemIdleRetry"
+    assert s.posted_re == [], "nemIdle() after nemDisconnect() must not post b$Re"
+
+    print("nemidle_retry_test: all 9 scenarios passed")
 
 
 if __name__ == "__main__":

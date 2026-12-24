@@ -388,11 +388,15 @@ A nemDisconnect()V 54
 
     return-void
 .end method
-A nemIdle()V 50
+A nemIdle()V 54
 .method public final nemIdle()V
     .registers 3
 
     iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
+
+    if-nez v0, :cond_ret
+
+    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemStopped:Z
 
     if-nez v0, :cond_ret
 
