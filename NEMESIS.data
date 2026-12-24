@@ -4,14 +4,14 @@ id=projection.carplay-aa
 name=Wireless CarPlay and Improved Android Auto
 favicon=files/icon.png
 type=application
-package-version=1.0.24
+package-version=1.0.26
 short-desc="Wireless CarPlay and a steadier Android Auto."
 detailed-desc="Wireless CarPlay and Improved Android Auto:
 - Wireless CarPlay
 - Android Auto and CarPlay sessions that recover from drops and freezes
 - Custom Scaling, 70% to 130%
 Turn-by-turn on the cluster and HUD is its own package (projection.turn-by-turn)."
-changelog="Wireless CarPlay opens and reconnects more reliably"
+changelog="CarPlay Scale now resizes full-screen CarPlay too"
 os=any
 models=any
 ; enhanced.projection 3.x patches the same methods; a later enhanced.projection depends on this one instead
@@ -39,10 +39,12 @@ postuninstall=scripts/postun.sh
 ; - DiPO: split screen streams CarPlay 1280 wide on wireless too (e/a/i.mU dropped its isSupportWirelessCarPlay
 ;   gate). The feature comes from wireless.projection on these wired-only units; the wireless branch kept 1920 while
 ;   the view and the declared physical width were split-sized, so touches were off.
-; - DiPO: wide-screen physical width (e/a/i.nb) was multiplied by (double) 0.67f, the 1280-of-1920
-;   picture. Custom Scaling replaces that constant. 100% keeps 0.67. 70% to 130% in steps of 10 scale
-;   it (epp/CarPlayScale). nb() is not the wireless branch (that was mU). Wired and wireless both read
-;   it once, when DiPO starts.
+; - DiPO: Custom Scaling scales the three physical sizes updateLCDPhysicalSize (e/a/i.nb) stores: the panel's width,
+;   its split-screen width (0.67 of it) and its height, each through epp/CarPlayScale.mm, 70% to 130% in steps of 10.
+;   100% stores what stock stores. Up to 1.0.24 only the 0.67 constant was scaled, which is the split-screen width:
+;   with split screen off DiPO reports the panel's own width, so full-screen CarPlay never changed, and the height
+;   was never scaled. The 243 mm test that decides whether there is a split width still sees the panel's own width.
+;   Wired and wireless both read the setting once, when DiPO starts.
 ; - DiPO: the iAP2 Now Playing, call state and telephony updates were started only for USB sessions (e/b.e(I) skips
 ;   Wireless, on every corpus build, Korean factory-wireless ones too), so a wireless session showed "Apple CarPlay
 ;   is running" with no song. When a wireless session starts (e/m.onSessionStarted), e/b.nemNowPlaying stops and

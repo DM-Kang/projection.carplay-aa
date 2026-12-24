@@ -1,5 +1,5 @@
 #!/bin/bash
-# CarPlayScale.from: 100% and anything unknown stay on the stock (double) 0.67f bits.
+# CarPlayScale.mm: 100% and anything unknown leave a size alone; every other stop reports it times 100 / percent.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 W=$(mktemp -d)
@@ -9,48 +9,49 @@ cat > "$W/T.java" << 'END'
 package epp;
 public class T {
     public static void main(String[] args) {
-        double s = CarPlayScale.STOCK;
-        if (Double.doubleToRawLongBits(s) != 0x3fe570a3e0000000L)
-            throw new AssertionError("stock bits");
-        eq(null, s);
-        eq("3", s);
-        eq("", s);
-        eq("9", s);
-        eq("0", s * 100.0 / 70);
-        eq("1", s * 100.0 / 80);
-        eq("2", s * 100.0 / 90);
-        eq("4", s * 100.0 / 110);
-        eq("5", s * 100.0 / 120);
-        eq("6", s * 100.0 / 130);
+        // a 10.25 inch panel is 243 x 92 mm, 163 mm wide in split screen
+        eq(243, "3", 243);
+        eq(92, null, 92);
+        eq(163, "", 163);
+        eq(243, "9", 243);
+        eq(243, "0", 347);
+        eq(92, "0", 131);
+        eq(243, "2", 270);
+        eq(243, "4", 221);
+        eq(163, "4", 148);
+        eq(243, "6", 187);
+        eq(92, "6", 71);
+        eq(1, "6", 1);
+        // this machine has no settings file: the size DiPO stores is the stock one
+        if (CarPlayScale.mm(243) != 243) throw new AssertionError("no settings");
         if (!"6".equals(CarPlayScale.chosen("0", "6", "1"))) throw new AssertionError("global");
         if (!"1".equals(CarPlayScale.chosen("1", "6", "1"))) throw new AssertionError("each");
         if (!"1".equals(CarPlayScale.chosen(null, "6", "1"))) throw new AssertionError("unset");
         if (!"1".equals(CarPlayScale.chosen("0", null, "1"))) throw new AssertionError("no global");
         System.out.println("ok");
     }
-    static void eq(String v, double want) {
-        double g = CarPlayScale.from(v);
-        if (Double.doubleToRawLongBits(g) != Double.doubleToRawLongBits(want))
-            throw new AssertionError(v + " -> " + g + " != " + want);
+    static void eq(int mm, String index, int want) {
+        int g = CarPlayScale.mm(mm, CarPlayScale.percent(index));
+        if (g != want) throw new AssertionError(mm + " mm at index " + index + " -> " + g + " != " + want);
     }
 }
 END
 javac --release 8 -cp "$W" -d "$W" "$W/T.java"
 java -cp "$W" epp.T
-# The unit runs the packed smali, not this Java. 100% must take the stock return, every other stop the scale.
+# The unit runs the packed smali, not this Java. A call into a method the packed class lacks ends DiPO.
 python - "$ROOT/files/porter/delta/HKMC_DiPO.delta" << 'PY'
-import sys
+import re, sys
 lines = open(sys.argv[1], encoding="utf-8").read().splitlines()
 n = next(i for i, l in enumerate(lines) if l.startswith("N Lepp/CarPlayScale;"))
 count = int(lines[n].split()[-1])
 body = lines[n + 1:n + 1 + count]
 if not lines[n + 1 + count].startswith("C "):
     raise SystemExit("CarPlayScale record length %s does not reach the next class" % count)
-text = "\n".join(body)
-start = text.index(".method static from")
-end = text.index(".end method", start)
-method = text[start:end]
-if "if-ne v4, v0, :scaled" not in method or "if-eq v4, v0, :scaled" in method:
-    raise SystemExit("packed from() does not keep 100% on the stock bits")
+have = set(l.split()[-1] for l in body if l.startswith(".method"))
+calls = set(re.findall(r"Lepp/CarPlayScale;->(\S+\(\S*\)\S+)", "\n".join(lines[:n] + lines[n + 1 + count:])))
+if not calls:
+    raise SystemExit("nothing in DiPO calls CarPlayScale")
+if calls - have:
+    raise SystemExit("the packed CarPlayScale lacks %s" % ", ".join(sorted(calls - have)))
 print("smali ok")
 PY
