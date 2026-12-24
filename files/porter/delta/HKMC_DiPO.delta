@@ -386,7 +386,7 @@ A nemDisconnect()V 52
 
     return-void
 .end method
-A nemIdle()V 20
+A nemIdle()V 42
 .method public final nemIdle()V
     .registers 3
 
@@ -404,10 +404,32 @@ A nemIdle()V 20
 
     invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemDisconnect()V
 
+    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->wlcpClient:Z
+
+    if-eqz v0, :cond_ret
+
+    iget v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
+
+    const/4 v1, 0x1
+
+    if-ge v0, v1, :cond_ret
+
+    iput v1, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
+
+    iget-object v0, p0, Lcom/daudio/app/dipo/e/b;->LOG_TAG:Ljava/lang/String;
+
+    const-string v1, "nemIdle(): retrying wireless CarPlay once after TccCarPlay_Stop"
+
+    invoke-static {v0, v1}, Lcom/daudio/app/dipo/a/a;->i(Ljava/lang/String;Ljava/lang/String;)V
+
+    const/4 v0, -0x1
+
+    invoke-static {v0}, Lcom/daudio/app/dipo/e/b$Re;->post(I)V
+
     :cond_ret
     return-void
 .end method
-A nemProfile()V 24
+A nemProfile()V 28
 .method public final nemProfile()V
     .registers 3
 
@@ -428,6 +450,10 @@ A nemProfile()V 24
     invoke-static {v0, v1}, Lcom/daudio/app/dipo/a/a;->i(Ljava/lang/String;Ljava/lang/String;)V
 
     invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemDisconnect()V
+
+    const/4 v0, 0x0
+
+    iput v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
 
     :cond_ret
     return-void
@@ -477,7 +503,7 @@ A nemAa()Z 18
 
     return v0
 .end method
-A nemGo()V 22
+A nemGo()V 24
 .method public final nemGo()V
     .registers 2
 
@@ -488,6 +514,8 @@ A nemGo()V 22
     const/4 v0, 0x0
 
     iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemWait:Z
+
+    iput v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
 
     iget-object v0, p0, Lcom/daudio/app/dipo/e/b;->ah:Lcom/daudio/app/dipo/e/u;
 
@@ -647,10 +675,27 @@ A nemEnded()V 35
     :cond_ret
     return-void
 .end method
-A nemReoffer(I)Z 28
+A nemReoffer(I)Z 45
 .method public final nemReoffer(I)Z
     .registers 3
 
+    const/4 v0, -0x1
+
+    if-ne p1, v0, :cond_gen
+
+    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
+
+    if-nez v0, :cond_no
+
+    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->wlcpClient:Z
+
+    if-eqz v0, :cond_no
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_gen
     iget v0, p0, Lcom/daudio/app/dipo/e/b;->nemGen:I
 
     if-ne v0, p1, :cond_no
@@ -706,6 +751,8 @@ F nemGen:I 1
 .field volatile nemGen:I
 F nemWait:Z 1
 .field public volatile nemWait:Z
+F nemIdleTries:I 1
+.field private nemIdleTries:I
 F wlcpClient:Z 1
 .field public wlcpClient:Z
 E
@@ -2057,6 +2104,7 @@ R Lcom/daudio/app/dipo/e/b; nemEv(Ljava/lang/String;)V
 R Lcom/daudio/app/dipo/e/b; nemGen:I
 R Lcom/daudio/app/dipo/e/b; nemGo()V
 R Lcom/daudio/app/dipo/e/b; nemIdle()V
+R Lcom/daudio/app/dipo/e/b; nemIdleTries:I
 R Lcom/daudio/app/dipo/e/b; nemKey()V
 R Lcom/daudio/app/dipo/e/b; nemNowPlaying()V
 R Lcom/daudio/app/dipo/e/b; nemProfile()V
