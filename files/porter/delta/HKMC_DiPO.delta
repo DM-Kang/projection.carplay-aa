@@ -333,7 +333,7 @@ iget-boolean v1, p0, Lcom/daudio/app/dipo/e/b;->wlcpClient:Z
 if-nez v1, :cond_nem_wlid
 H 87 87 85 89 83e70f8ab56e6760 1
 :cond_nem_wlid
-A nemDisconnect()V 52
+A nemDisconnect()V 54
 .method public final nemDisconnect()V
     .registers 3
 
@@ -348,6 +348,8 @@ A nemDisconnect()V 52
     iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
 
     iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemWait:Z
+
+    iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleRetry:Z
 
     iget-object v0, p0, Lcom/daudio/app/dipo/e/b;->ah:Lcom/daudio/app/dipo/e/u;
 
@@ -386,7 +388,7 @@ A nemDisconnect()V 52
 
     return-void
 .end method
-A nemIdle()V 42
+A nemIdle()V 50
 .method public final nemIdle()V
     .registers 3
 
@@ -408,6 +410,12 @@ A nemIdle()V 42
 
     if-eqz v0, :cond_ret
 
+    invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemAa()Z
+
+    move-result v0
+
+    if-nez v0, :cond_ret
+
     iget v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
 
     const/4 v1, 0x1
@@ -416,22 +424,31 @@ A nemIdle()V 42
 
     iput v1, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
 
+    iput-boolean v1, p0, Lcom/daudio/app/dipo/e/b;->nemIdleRetry:Z
+
     iget-object v0, p0, Lcom/daudio/app/dipo/e/b;->LOG_TAG:Ljava/lang/String;
 
     const-string v1, "nemIdle(): retrying wireless CarPlay once after TccCarPlay_Stop"
 
     invoke-static {v0, v1}, Lcom/daudio/app/dipo/a/a;->i(Ljava/lang/String;Ljava/lang/String;)V
 
-    const/4 v0, -0x1
+    iget v0, p0, Lcom/daudio/app/dipo/e/b;->nemGen:I
 
     invoke-static {v0}, Lcom/daudio/app/dipo/e/b$Re;->post(I)V
 
     :cond_ret
     return-void
 .end method
-A nemProfile()V 28
+A nemProfile()V 31
 .method public final nemProfile()V
     .registers 3
+
+    # Clear any pending nemIdle retry even if nemStopped is already true.
+    const/4 v0, 0x0
+
+    iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleRetry:Z
+
+    iput v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
 
     # The driver profile changed. Wireless CarPlay runs on over Wi-Fi when Bluetooth restarts for the new profile
     # and blocks its phone, so it ends here. A cable session stays; one that has already ended is left alone.
@@ -450,10 +467,6 @@ A nemProfile()V 28
     invoke-static {v0, v1}, Lcom/daudio/app/dipo/a/a;->i(Ljava/lang/String;Ljava/lang/String;)V
 
     invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemDisconnect()V
-
-    const/4 v0, 0x0
-
-    iput v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
 
     :cond_ret
     return-void
@@ -503,7 +516,7 @@ A nemAa()Z 18
 
     return v0
 .end method
-A nemGo()V 24
+A nemGo()V 23
 .method public final nemGo()V
     .registers 2
 
@@ -515,7 +528,6 @@ A nemGo()V 24
 
     iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemWait:Z
 
-    iput v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
 
     iget-object v0, p0, Lcom/daudio/app/dipo/e/b;->ah:Lcom/daudio/app/dipo/e/u;
 
@@ -573,13 +585,19 @@ A nemNowPlaying()V 44
 
     return-void
 .end method
-A nemSessOn()V 21
+A nemSessOn()V 27
 .method public final nemSessOn()V
     .registers 2
 
     const/4 v0, 0x1
 
     iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
+
+    const/4 v0, 0x0
+
+    iput v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleTries:I
+
+    iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleRetry:Z
 
     # USB CarPlay while Android Auto is up: keep waiting for Yes/No
     invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemAa()Z
@@ -595,7 +613,7 @@ A nemSessOn()V 21
     :cond_keep
     return-void
 .end method
-A nemWatch()V 27
+A nemWatch()V 29
 .method public final nemWatch()V
     .registers 3
 
@@ -608,6 +626,8 @@ A nemWatch()V 27
     const/4 v1, 0x0
 
     iput-boolean v1, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
+
+    iput-boolean v1, p0, Lcom/daudio/app/dipo/e/b;->nemIdleRetry:Z
 
     const/4 v1, 0x1
 
@@ -675,31 +695,20 @@ A nemEnded()V 35
     :cond_ret
     return-void
 .end method
-A nemReoffer(I)Z 45
+A nemReoffer(I)Z 43
 .method public final nemReoffer(I)Z
-    .registers 3
+    .registers 4
 
-    const/4 v0, -0x1
-
-    if-ne p1, v0, :cond_gen
-
-    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
-
-    if-nez v0, :cond_no
-
-    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->wlcpClient:Z
-
-    if-eqz v0, :cond_no
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_gen
     iget v0, p0, Lcom/daudio/app/dipo/e/b;->nemGen:I
 
     if-ne v0, p1, :cond_no
 
+    iget-boolean v1, p0, Lcom/daudio/app/dipo/e/b;->nemIdleRetry:Z
+
+    const/4 v0, 0x0
+
+    iput-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemIdleRetry:Z
+
     iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemSess:Z
 
     if-nez v0, :cond_no
@@ -708,10 +717,19 @@ A nemReoffer(I)Z 45
 
     if-eqz v0, :cond_no
 
-    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemStopped:Z
+    invoke-virtual {p0}, Lcom/daudio/app/dipo/e/b;->nemAa()Z
+
+    move-result v0
 
     if-nez v0, :cond_no
 
+    iget-boolean v0, p0, Lcom/daudio/app/dipo/e/b;->nemStopped:Z
+
+    if-eqz v0, :cond_yes
+
+    if-eqz v1, :cond_no
+
+    :cond_yes
     const/4 v0, 0x1
 
     return v0
@@ -751,6 +769,8 @@ F nemGen:I 1
 .field volatile nemGen:I
 F nemWait:Z 1
 .field public volatile nemWait:Z
+F nemIdleRetry:Z 1
+.field private volatile nemIdleRetry:Z
 F nemIdleTries:I 1
 .field private nemIdleTries:I
 F wlcpClient:Z 1
@@ -2104,6 +2124,7 @@ R Lcom/daudio/app/dipo/e/b; nemEv(Ljava/lang/String;)V
 R Lcom/daudio/app/dipo/e/b; nemGen:I
 R Lcom/daudio/app/dipo/e/b; nemGo()V
 R Lcom/daudio/app/dipo/e/b; nemIdle()V
+R Lcom/daudio/app/dipo/e/b; nemIdleRetry:Z
 R Lcom/daudio/app/dipo/e/b; nemIdleTries:I
 R Lcom/daudio/app/dipo/e/b; nemKey()V
 R Lcom/daudio/app/dipo/e/b; nemNowPlaying()V
