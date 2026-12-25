@@ -74,7 +74,7 @@ goto :goto_1c
 sget-object v2, Lcom/daudio/app/dipo/telechips/CarPlayTransportType;->Wireless:Lcom/daudio/app/dipo/telechips/CarPlayTransportType;
 if-ne p1, v2, :cond_nemwired
 iget-object v2, p0, Lcom/daudio/app/dipo/service/q;->R:Lcom/daudio/app/dipo/service/DipoService;
-invoke-virtual {v2, v0}, Lcom/daudio/app/dipo/service/DipoService;->Z(I)V
+invoke-static {v2, v0}, Lcom/daudio/app/dipo/service/NemStart;->post(Lcom/daudio/app/dipo/service/DipoService;I)V
 :cond_nemwired
 iget-object v2, p0, Lcom/daudio/app/dipo/service/q;->R:Lcom/daudio/app/dipo/service/DipoService;
 invoke-static {v2}, Lcom/daudio/app/dipo/service/DipoService;->l(Lcom/daudio/app/dipo/service/DipoService;)Lcom/daudio/app/dipo/i/e;
