@@ -873,6 +873,8 @@ invoke-virtual {v0}, Landroid/bluetooth/BluetoothDevice;->getAddress()Ljava/lang
 move-result-object v5
 invoke-virtual {v4, v5}, Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;->av(Ljava/lang/String;)Z
 :cond_6dc
+iget-object v4, p0, Lcom/broadcom/bt/service/btcmservice/h;->aM:Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;
+invoke-static {v4, v0, v3}, Lcom/broadcom/bt/service/btcmservice/Wlcp;->aaMedia(Lcom/broadcom/bt/service/btcmservice/HfDeviceBTCMService;Landroid/bluetooth/BluetoothDevice;I)V
 new-instance v4, Landroid/os/Message;
 invoke-direct {v4}, Landroid/os/Message;-><init>()V
 const/16 v5, 0xbb8

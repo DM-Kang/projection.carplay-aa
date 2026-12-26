@@ -141,7 +141,7 @@ const-string v3, "comp"
 const/4 v4, -0x1
 invoke-virtual {p2, v3, v4}, Landroid/content/Intent;->getIntExtra(Ljava/lang/String;I)I
 move-result v3
-if-lez v3, :nem_np_cond_127
+if-lez v3, :nem_np_check_drop
 const-string v4, "serial"
 invoke-virtual {p2, v4}, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
 move-result-object v4
@@ -150,6 +150,11 @@ if-eqz v4, :nem_np_cond_122
 invoke-static {v5, v4}, Lcom/tcc/iap2server/Iap2Service;->access$500(Lcom/tcc/iap2server/Iap2Service;Ljava/lang/String;)V
 :nem_np_cond_122
 invoke-static {v5, v3}, Lcom/tcc/iap2server/Iap2Service;->access$600(Lcom/tcc/iap2server/Iap2Service;I)V
+goto/16 :goto_49
+:nem_np_check_drop
+if-nez v3, :nem_np_cond_127
+iget-object v5, p0, Lcom/tcc/iap2server/Iap2Service$1;->this$0:Lcom/tcc/iap2server/Iap2Service;
+invoke-static {v5}, Lcom/tcc/iap2server/Iap2Service;->nemDropComp5(Lcom/tcc/iap2server/Iap2Service;)V
 goto/16 :goto_49
 :nem_np_cond_127
 iget-object v0, p0, Lcom/tcc/iap2server/Iap2Service$1;->this$0:Lcom/tcc/iap2server/Iap2Service;
